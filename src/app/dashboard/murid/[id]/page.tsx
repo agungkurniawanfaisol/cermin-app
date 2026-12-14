@@ -35,6 +35,7 @@ function formatDateTime(value: Date): string {
 
 async function MuridDetailContent({ id }: { id: string }) {
   const user = await requireSession();
+  if (user.role === "TERAPIS") redirect("/dashboard/sesi");
   const isAdmin = user.role === "ADMIN";
 
   let student;
@@ -153,13 +154,8 @@ async function MuridDetailContent({ id }: { id: string }) {
               CERMIN
             </p>
             <h1 className="text-3xl font-semibold text-[var(--text,#1f2933)]">
-              {student.displayName}
+              {student.initials}
             </h1>
-            {student.fullName ? (
-              <p className="text-base text-[var(--cermin-muted,#5c6b73)]">
-                {student.fullName}
-              </p>
-            ) : null}
             <p className="text-sm text-[var(--cermin-muted,#5c6b73)]">
               Status: {STATUS_LABEL[student.status] ?? student.status} · Lahir:{" "}
               {formatDate(student.dateOfBirth)}
@@ -169,7 +165,7 @@ async function MuridDetailContent({ id }: { id: string }) {
           {isAdmin && student.status === "ACTIVE" ? (
             <ArchiveStudentButton
               studentId={student.id}
-              displayName={student.displayName}
+              displayName={student.initials}
             />
           ) : null}
         </div>
@@ -195,7 +191,7 @@ async function MuridDetailContent({ id }: { id: string }) {
               studentId={student.id}
               label="Foto murid"
               hint="Opsional · dipakai di daftar & child mode"
-              displayName={student.displayName}
+              displayName={student.initials}
               slot="murid"
               hasImage={Boolean(student.imageKey)}
               canUpload={student.status === "ACTIVE"}
@@ -228,20 +224,33 @@ async function MuridDetailContent({ id }: { id: string }) {
         </h2>
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-[var(--cermin-muted,#5c6b73)]">Nama lengkap</dt>
-            <dd className="font-medium text-[var(--text,#1f2933)]">
-              {student.fullName || "—"}
+            <dt className="text-[var(--cermin-muted,#5c6b73)]">Inisial</dt>
+            <dd className="font-medium tracking-wide text-[var(--text,#1f2933)]">
+              {student.initials}
             </dd>
           </div>
+          {isAdmin ? (
+            <>
+              <div>
+                <dt className="text-[var(--cermin-muted,#5c6b73)]">
+                  Nama lengkap
+                </dt>
+                <dd className="font-medium text-[var(--text,#1f2933)]">
+                  {student.fullName || "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[var(--cermin-muted,#5c6b73)]">
+                  Nama panggilan
+                </dt>
+                <dd className="font-medium text-[var(--text,#1f2933)]">
+                  {student.displayName}
+                </dd>
+              </div>
+            </>
+          ) : null}
           <div>
-            <dt className="text-[var(--cermin-muted,#5c6b73)]">Nama panggilan</dt>
-            <dd className="font-medium text-[var(--text,#1f2933)]">
-              {student.displayName}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[var(--cermin-muted,#5c6b73)]">Tanggal lahir</dt>
-            <dd className="font-medium text-[var(--text,#1f2933)]">
+            <dt className="text-[var(--cermin-muted,#5c6b73)]">Tanggal lahir</dt>            <dd className="font-medium text-[var(--text,#1f2933)]">
               {formatDate(student.dateOfBirth)}
             </dd>
           </div>
@@ -334,6 +343,7 @@ async function MuridDetailContent({ id }: { id: string }) {
           <EditStudentProfileForm
             student={{
               id: student.id,
+              initials: student.initials,
               displayName: student.displayName,
               fullName: student.fullName,
               dateOfBirth: student.dateOfBirth,
@@ -365,7 +375,8 @@ async function MuridDetailContent({ id }: { id: string }) {
               Cerita & Personalisasi Media Murid
             </h2>
             <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
-              Cerita sosial yang memiliki foto personalisasi {student.displayName} (CERMIN: CERita MIRip Aku).
+              Cerita sosial yang memiliki foto personalisasi murid{" "}
+              {student.initials} (CERMIN: CERita MIRip Aku).
             </p>
           </div>
           <Link
@@ -382,7 +393,8 @@ async function MuridDetailContent({ id }: { id: string }) {
               Belum ada foto personalisasi di cerita sosial
             </p>
             <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
-              Unggah foto {student.displayName} pada halaman cerita di menu Cerita agar foto dirinya muncul saat sesi belajar.
+              Unggah foto murid {student.initials} pada halaman cerita di menu
+              Cerita agar foto dirinya muncul saat sesi belajar.
             </p>
           </div>
         ) : (

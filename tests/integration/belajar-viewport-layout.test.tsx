@@ -49,10 +49,10 @@ describe("Belajar Landscape & Full-Screen Snap Viewport Layout", () => {
     id: "session-123",
     startedAt: new Date("2025-01-01T08:00:00Z"),
     endedAt: null,
-    student: { id: "student-1", displayName: "Budi Santoso" },
+    student: { id: "student-1", initials: "BS", displayName: "Budi Santoso" },
     studentOptions: [
-      { id: "student-1", displayName: "Budi Santoso" },
-      { id: "student-2", displayName: "Siti Rahma" },
+      { id: "student-1", initials: "BS", displayName: "Budi Santoso" },
+      { id: "student-2", initials: "SR", displayName: "Siti Rahma" },
     ],
     story: {
       id: "story-abc",

@@ -72,6 +72,7 @@ describe("authz Server Actions (I2, I6 + audit)", () => {
     const { createStudent } = await import("@/server/actions/students");
 
     const result = await createStudent({
+      initials: "ALY",
       displayName: "Alya",
     } as Parameters<typeof createStudent>[0]);
 
@@ -91,11 +92,13 @@ describe("authz Server Actions (I2, I6 + audit)", () => {
     });
     studentCreate.mockResolvedValue({
       id: "student-1",
+      initials: "ALY",
       displayName: "Alya",
     });
 
     const { createStudent } = await import("@/server/actions/students");
     const result = await createStudent({
+      initials: "ALY",
       displayName: "Alya",
     } as Parameters<typeof createStudent>[0]);
 

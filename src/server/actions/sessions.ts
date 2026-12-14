@@ -96,7 +96,10 @@ const fetchPublishedStoriesForSession = async (): Promise<
   PublishedStoryOption[]
 > => {
   const stories = await prisma.story.findMany({
-    where: { status: StoryStatus.PUBLISHED },
+    where: {
+      status: StoryStatus.PUBLISHED,
+      category: { isActive: true },
+    },
     orderBy: [{ title: "asc" }],
     take: 100,
     select: {
@@ -188,7 +191,12 @@ export const listPublishedStoriesForSession = cache(
 
 const getCachedPublishedStoriesCount = cachedQuery(
   async () => {
-    return prisma.story.count({ where: { status: StoryStatus.PUBLISHED } });
+    return prisma.story.count({
+      where: {
+        status: StoryStatus.PUBLISHED,
+        category: { isActive: true },
+      },
+    });
   },
   ["published-stories-count"],
   { tags: ["published-stories"], revalidate: 300 },
@@ -206,7 +214,7 @@ export type ListedSession = {
   id: string;
   startedAt: Date;
   endedAt: Date | null;
-  student: { id: string; displayName: string };
+  student: { id: string; initials: string; displayName: string };
   story: { id: string; title: string };
   ledBy: { id: string; name: string };
 };
@@ -285,7 +293,7 @@ export async function listLearningSessionsForViewer(
       OR: [
         {
           student: {
-            displayName: { contains: parsed.q, mode: "insensitive" },
+            initials: { contains: parsed.q, mode: "insensitive" },
           },
         },
         { story: { title: { contains: parsed.q, mode: "insensitive" } } },
@@ -306,7 +314,7 @@ export async function listLearningSessionsForViewer(
         id: true,
         startedAt: true,
         endedAt: true,
-        student: { select: { id: true, displayName: true } },
+        student: { select: { id: true, initials: true, displayName: true } },
         story: { select: { id: true, title: true } },
         ledBy: { select: { id: true, name: true } },
       },
@@ -534,9 +542,9 @@ export type SessionForReader = {
   id: string;
   startedAt: Date;
   endedAt: Date | null;
-  student: { id: string; displayName: string };
+  student: { id: string; initials: string; displayName: string };
   /** Murid yang boleh dipilih di child mode (ganti mid-session). */
-  studentOptions: Array<{ id: string; displayName: string }>;
+  studentOptions: Array<{ id: string; initials: string; displayName: string }>;
   story: { id: string; title: string; categoryName: string };
   /** Cerita terbit untuk ganti cerita mid-session. */
   availableStories: PublishedStoryOption[];
@@ -572,7 +580,7 @@ export async function getSessionForReader(
         studentId: true,
         storyId: true,
         ledByUserId: true,
-        student: { select: { id: true, displayName: true } },
+        student: { select: { id: true, initials: true, displayName: true } },
         story: {
           select: {
             id: true,

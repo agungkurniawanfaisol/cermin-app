@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   BookOpen,
+  CircleHelp,
   ClipboardList,
   Users,
   UserCog,
@@ -9,9 +10,9 @@ import { ActionCard } from "@/components/dashboard/action-card";
 import { DashboardHero } from "@/components/dashboard/dashboard-hero";
 import { NextStepTip } from "@/components/dashboard/next-step-tip";
 import { SummaryStat } from "@/components/dashboard/summary-stat";
+import { InstallHint } from "@/components/pwa/install-hint";
 import { formatDateId, formatDateTimeId } from "@/lib/format-date";
 import { getDashboardSummary } from "@/server/queries/dashboard";
-
 
 function studentStatLabel(role: string): string {
   if (role === "ADMIN") return "Murid aktif";
@@ -23,6 +24,7 @@ export default async function DashboardPage() {
   const summary = await getDashboardSummary();
   const { user } = summary;
   const isAdmin = user.role === "ADMIN";
+  const isTherapist = user.role === "TERAPIS";
 
   return (
     <main className="w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 md:px-8 lg:px-10">
@@ -37,52 +39,66 @@ export default async function DashboardPage() {
           <h2 id="dashboard-stats-heading" className="sr-only">
             Ringkasan
           </h2>
-          <div
-            className={
-              isAdmin
-                ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-                : "grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
-            }
-          >
-            <SummaryStat
-              label={studentStatLabel(user.role)}
-              value={summary.studentCount}
-              hint={
-                summary.studentCount === 0
-                  ? "Belum ada data murid untuk peran Anda"
-                  : undefined
-              }
-            />
-            <SummaryStat
-              label="Cerita dipublikasikan"
-              value={summary.publishedStoryCount}
-              hint={
-                summary.publishedStoryCount === 0
-                  ? "Belum ada cerita siap dipakai"
-                  : undefined
-              }
-            />
-            <SummaryStat
-              label="Sesi 7 hari terakhir"
-              value={summary.sessionsLast7Days}
-              hint={
-                summary.sessionsLast7Days === 0
-                  ? "Belum ada sesi minggu ini"
-                  : undefined
-              }
-            />
-            {isAdmin && summary.pendingInvites !== null ? (
+          {isTherapist ? (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <SummaryStat
-                label="Undangan menunggu"
-                value={summary.pendingInvites}
+                label="Sesi 7 hari terakhir"
+                value={summary.sessionsLast7Days}
                 hint={
-                  summary.pendingInvites === 0
-                    ? "Tidak ada undangan aktif"
+                  summary.sessionsLast7Days === 0
+                    ? "Belum ada sesi minggu ini"
                     : undefined
                 }
               />
-            ) : null}
-          </div>
+            </div>
+          ) : (
+            <div
+              className={
+                isAdmin
+                  ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+                  : "grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+              }
+            >
+              <SummaryStat
+                label={studentStatLabel(user.role)}
+                value={summary.studentCount}
+                hint={
+                  summary.studentCount === 0
+                    ? "Belum ada data murid untuk peran Anda"
+                    : undefined
+                }
+              />
+              <SummaryStat
+                label="Cerita dipublikasikan"
+                value={summary.publishedStoryCount}
+                hint={
+                  summary.publishedStoryCount === 0
+                    ? "Belum ada cerita siap dipakai"
+                    : undefined
+                }
+              />
+              <SummaryStat
+                label="Sesi 7 hari terakhir"
+                value={summary.sessionsLast7Days}
+                hint={
+                  summary.sessionsLast7Days === 0
+                    ? "Belum ada sesi minggu ini"
+                    : undefined
+                }
+              />
+              {isAdmin && summary.pendingInvites !== null ? (
+                <SummaryStat
+                  label="Undangan menunggu"
+                  value={summary.pendingInvites}
+                  hint={
+                    summary.pendingInvites === 0
+                      ? "Tidak ada undangan aktif"
+                      : undefined
+                  }
+                />
+              ) : null}
+            </div>
+          )}
         </section>
 
         <NextStepTip tip={summary.tip} />
@@ -98,36 +114,70 @@ export default async function DashboardPage() {
             Buka area kerja yang paling sering dipakai.
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <ActionCard
-              href="/dashboard/murid"
-              title="Murid"
-              description={
-                user.role === "ORANG_TUA"
-                  ? "Lihat anak yang terhubung dengan akun Anda."
-                  : "Kelola profil murid dan penugasan."
-              }
-              icon={Users}
-            />
-            <ActionCard
-              href="/dashboard/cerita"
-              title="Cerita"
-              description="Baca dan kelola cerita sosial untuk sesi belajar."
-              icon={BookOpen}
-            />
-            <ActionCard
-              href="/dashboard/sesi"
-              title="Sesi"
-              description="Mulai sesi dipandu atau tinjau riwayat singkat."
-              icon={ClipboardList}
-            />
-            {isAdmin ? (
-              <ActionCard
-                href="/dashboard/pengguna"
-                title="Pengguna"
-                description="Undang terapis atau orang tua, kelola undangan."
-                icon={UserCog}
-              />
-            ) : null}
+            {isTherapist ? (
+              <>
+                <ActionCard
+                  href="/dashboard/sesi"
+                  title="Sesi"
+                  description="Mulai sesi dipandu atau tinjau riwayat singkat."
+                  icon={ClipboardList}
+                />
+                <ActionCard
+                  href="/dashboard/bantuan"
+                  title="Bantuan"
+                  description="Panduan singkat dan FAQ untuk sesi belajar."
+                  icon={CircleHelp}
+                />
+              </>
+            ) : (
+              <>
+                <ActionCard
+                  href="/dashboard/murid"
+                  title="Murid"
+                  description={
+                    user.role === "ORANG_TUA"
+                      ? "Lihat anak yang terhubung dengan akun Anda."
+                      : "Kelola profil murid dan penugasan."
+                  }
+                  icon={Users}
+                />
+                <ActionCard
+                  href="/dashboard/cerita"
+                  title="Cerita"
+                  description="Baca dan kelola cerita sosial untuk sesi belajar."
+                  icon={BookOpen}
+                />
+                <ActionCard
+                  href="/dashboard/sesi"
+                  title="Sesi"
+                  description="Mulai sesi dipandu atau tinjau riwayat singkat."
+                  icon={ClipboardList}
+                />
+                {isAdmin ? (
+                  <ActionCard
+                    href="/dashboard/pengguna"
+                    title="Pengguna"
+                    description="Undang terapis atau orang tua, kelola undangan."
+                    icon={UserCog}
+                  />
+                ) : null}
+              </>
+            )}
+          </div>
+        </section>
+
+        <section aria-labelledby="dashboard-install-heading">
+          <h2
+            id="dashboard-install-heading"
+            className="text-lg font-semibold text-[var(--text,#1f2933)]"
+          >
+            Pasang di ponsel
+          </h2>
+          <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
+            Install CERMIN agar cepat dibuka dari layar utama.
+          </p>
+          <div className="mt-4">
+            <InstallHint />
           </div>
         </section>
 

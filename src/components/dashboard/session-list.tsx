@@ -29,7 +29,7 @@ export function SessionList({ sessions }: Props) {
                     href={`/dashboard/murid/${session.student.id}`}
                     className="block truncate text-base font-semibold text-[var(--cermin-accent,#3d7c6b)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2"
                   >
-                    {session.student.displayName}
+                    {session.student.initials}
                   </Link>
                   <p className="mt-0.5 truncate text-sm text-[var(--text,#1f2933)]">
                     {session.story.title}
@@ -106,7 +106,7 @@ export function SessionList({ sessions }: Props) {
                     href={`/dashboard/murid/${session.student.id}`}
                     className="font-medium text-[var(--cermin-accent,#3d7c6b)] hover:underline"
                   >
-                    {session.student.displayName}
+                    {session.student.initials}
                   </Link>
                 </td>
                 <td className="px-4 py-3 text-[var(--text,#1f2933)]">

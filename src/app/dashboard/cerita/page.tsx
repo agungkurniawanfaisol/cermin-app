@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { StoryStatus } from "@prisma/client";
 import { ListFilters } from "@/components/dashboard/list-filters";
 import { ListPagination } from "@/components/dashboard/list-pagination";
@@ -25,6 +26,7 @@ async function CeritaContent({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requireSession();
+  if (user.role === "TERAPIS") redirect("/dashboard/sesi");
   const canManage = user.role === "ADMIN" || user.role === "TERAPIS";
   const canArchive = user.role === "ADMIN";
   const raw = toInput(await searchParams);

@@ -52,6 +52,11 @@ async function MulaiSesiContent({
       ? rawStudent
       : undefined;
 
+  // Murid wajib dipilih di /dashboard/sesi sebelum wizard.
+  if (!initialStudentId) {
+    redirect("/dashboard/sesi");
+  }
+
   return (
     <SessionStartFlow
       students={students}

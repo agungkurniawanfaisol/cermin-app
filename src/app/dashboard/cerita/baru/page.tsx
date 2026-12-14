@@ -16,7 +16,10 @@ async function BuatCeritaContent() {
     throw error;
   }
 
-  if (user.role !== "ADMIN" && user.role !== "TERAPIS") {
+  if (user.role === "TERAPIS") {
+    redirect("/dashboard/sesi");
+  }
+  if (user.role !== "ADMIN") {
     redirect("/dashboard/cerita");
   }
 

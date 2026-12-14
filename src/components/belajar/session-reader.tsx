@@ -132,8 +132,8 @@ export function SessionReader({ session }: { session: SessionForReader }) {
   const adultRef = useRef<HTMLElement>(null);
 
   const selectedStudentName =
-    session.studentOptions.find((s) => s.id === studentId)?.displayName ??
-    session.student.displayName;
+    session.studentOptions.find((s) => s.id === studentId)?.initials ??
+    session.student.initials;
 
   const pages = session.pages;
   const total = pages.length;
@@ -300,7 +300,7 @@ export function SessionReader({ session }: { session: SessionForReader }) {
                 >
                   {session.studentOptions.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.displayName}
+                      {s.initials}
                     </option>
                   ))}
                 </select>

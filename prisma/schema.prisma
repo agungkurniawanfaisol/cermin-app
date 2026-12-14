@@ -146,7 +146,9 @@ model UserPreference {
 
 model Student {
   id                     String        @id @default(uuid()) @db.Uuid
-  /// Nama panggilan — dipakai di daftar & child mode.
+  /// Kode inisial publik (bukan nama) — daftar, sesi, child mode label.
+  initials               String        @db.VarChar(12)
+  /// Nama panggilan — form Admin saja; jangan tampil di list/sesi.
   displayName            String
   /// Nama lengkap sesuai dokumen / identitas.
   fullName               String?
@@ -188,7 +190,9 @@ model Student {
   learningSessions     LearningSession[]
   mediaAssets          MediaAsset[]
 
-  // List murid: filter status + sort nama / tanggal dibuat
+  // List murid: filter status + sort inisial / tanggal dibuat
+  @@unique([initials])
+  @@index([status, initials])
   @@index([status, displayName])
   @@index([status, createdAt(sort: Desc)])
   @@index([createdAt(sort: Desc)])

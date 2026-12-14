@@ -72,10 +72,10 @@ export function StudentList({ students, isAdmin }: Props) {
                       href={`/dashboard/murid/${student.id}`}
                       className="block truncate text-base font-semibold text-[var(--cermin-accent,#3d7c6b)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2"
                     >
-                      {student.displayName}
+                      {student.initials}
                     </Link>
                     <p className="mt-0.5 truncate text-sm text-[var(--cermin-muted,#5c6b73)]">
-                      {student.fullName || "Tanpa nama lengkap"}
+                      Kode inisial murid
                     </p>
                   </div>
                   <StatusBadge status={student.status} />
@@ -119,7 +119,7 @@ export function StudentList({ students, isAdmin }: Props) {
                   {canDelete ? (
                     <DeleteStudentDialog
                       studentId={student.id}
-                      displayName={student.displayName}
+                      displayName={student.initials}
                       variant="button"
                     />
                   ) : null}
@@ -136,10 +136,7 @@ export function StudentList({ students, isAdmin }: Props) {
           <thead className="border-b border-[var(--cermin-border,#d9e2ec)] bg-[var(--bg,#f7f4ef)]">
             <tr>
               <th className="px-4 py-3 font-medium text-[var(--text,#1f2933)]">
-                Panggilan
-              </th>
-              <th className="px-4 py-3 font-medium text-[var(--text,#1f2933)]">
-                Nama lengkap
+                Inisial
               </th>
               <th className="px-4 py-3 font-medium text-[var(--text,#1f2933)]">
                 Telepon
@@ -170,7 +167,7 @@ export function StudentList({ students, isAdmin }: Props) {
                       href={`/dashboard/murid/${student.id}`}
                       className="font-medium text-[var(--cermin-accent,#3d7c6b)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)]"
                     >
-                      {student.displayName}
+                      {student.initials}
                     </Link>
                     {student.status === "ARCHIVED" &&
                     student.archivedReason ? (
@@ -181,9 +178,6 @@ export function StudentList({ students, isAdmin }: Props) {
                         {student.archivedReason}
                       </p>
                     ) : null}
-                  </td>
-                  <td className="px-4 py-3 text-[var(--cermin-muted,#5c6b73)]">
-                    {student.fullName || "—"}
                   </td>
                   <td className="px-4 py-3 text-[var(--cermin-muted,#5c6b73)]">
                     {student.phone || "—"}
@@ -200,7 +194,7 @@ export function StudentList({ students, isAdmin }: Props) {
                         <div className="inline-flex justify-end">
                           <DeleteStudentDialog
                             studentId={student.id}
-                            displayName={student.displayName}
+                            displayName={student.initials}
                             variant="icon"
                           />
                         </div>

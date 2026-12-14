@@ -57,7 +57,7 @@ function useSessionViewportConfig(): SessionViewportConfig {
   return config;
 }
 
-type StudentOption = { id: string; displayName: string };
+type StudentOption = { id: string; initials: string; displayName?: string };
 
 type WizardStep = "category" | "story" | "preview";
 
@@ -246,13 +246,12 @@ function CoverThumb({
 }
 
 function Progress({ step }: { step: WizardStep }) {
-  const items: Array<{ id: WizardStep | "session"; label: string }> = [
+  // Happy path: Kategori → Sesi (cerita auto-picked).
+  const items: Array<{ id: "category" | "session"; label: string }> = [
     { id: "category", label: "Kategori" },
-    { id: "story", label: "Cerita" },
     { id: "session", label: "Sesi" },
   ];
-  const activeIndex =
-    step === "category" ? 0 : step === "story" ? 1 : 2;
+  const activeIndex = step === "category" ? 0 : 1;
 
   return (
     <ol
@@ -457,6 +456,29 @@ export function SessionStartFlow({
     [pathname],
   );
 
+  // Deep-link step=story lama → preview (auto cerita pertama / storyId valid).
+  useEffect(() => {
+    if (step !== "story") return;
+    const inCategory = stories.filter((s) => s.categoryId === categoryIdParam);
+    const picked =
+      inCategory.find((s) => s.id === storyIdParam) ?? inCategory[0];
+    if (!picked) return;
+    replaceQuery({
+      step: "preview",
+      studentId: studentIdParam || initialStudentId || null,
+      categoryId: picked.categoryId,
+      storyId: picked.id,
+    });
+  }, [
+    step,
+    categoryIdParam,
+    storyIdParam,
+    stories,
+    studentIdParam,
+    initialStudentId,
+    replaceQuery,
+  ]);
+
   function onCancel() {
     router.push("/dashboard/sesi");
   }
@@ -544,14 +566,18 @@ export function SessionStartFlow({
                 <li key={cat.id} className="min-w-0 h-full">
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const firstStory = stories.find(
+                        (s) => s.categoryId === cat.id,
+                      );
+                      if (!firstStory) return;
                       replaceQuery({
-                        step: "story",
-                        studentId: null,
+                        step: "preview",
+                        studentId: studentIdParam || initialStudentId || null,
                         categoryId: cat.id,
-                        storyId: null,
-                      })
-                    }
+                        storyId: firstStory.id,
+                      });
+                    }}
                     className="group flex w-full cursor-pointer overflow-hidden rounded-2xl border border-[var(--cermin-border,#d9e2ec)] bg-white text-left shadow-[0_10px_28px_-18px_color-mix(in_srgb,var(--cermin-accent,#3d7c6b)_35%,transparent)] transition-[border-color,box-shadow,transform] duration-200 hover:border-[var(--cermin-accent,#3d7c6b)] hover:shadow-[0_14px_32px_-16px_color-mix(in_srgb,var(--cermin-accent,#3d7c6b)_40%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2 active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100 flex-col sm:min-h-[17rem] md:min-h-[19rem] landscape:flex-row landscape:items-center landscape:min-h-0 landscape:h-full landscape:p-2.5 landscape:gap-3"
                   >
                     <div className="relative h-28 w-full shrink-0 overflow-hidden border-b border-[var(--cermin-border,#d9e2ec)]/70 bg-[var(--accent-soft,#e6f2ee)]/60 sm:h-36 md:h-44 landscape:h-full landscape:w-28 sm:landscape:w-36 landscape:rounded-xl landscape:border-0">
@@ -665,7 +691,7 @@ export function SessionStartFlow({
                     onClick={() =>
                       replaceQuery({
                         step: "preview",
-                        studentId: studentIdParam || null,
+                        studentId: studentIdParam || initialStudentId || null,
                         categoryId: categoryIdParam,
                         storyId: story.id,
                       })
@@ -709,7 +735,7 @@ export function SessionStartFlow({
               onClick={() =>
                 replaceQuery({
                   step: "category",
-                  studentId: null,
+                  studentId: studentIdParam || initialStudentId || null,
                   categoryId: null,
                   storyId: null,
                 })
@@ -761,8 +787,8 @@ export function SessionStartFlow({
               Konfirmasi cerita
             </h2>
             <p className="mt-1 sm:mt-2 text-xs sm:text-base text-[var(--cermin-muted,#5c6b73)] landscape:hidden">
-              Tekan play untuk membuka layar cerita. Nama murid dipilih nanti
-              saat membaca.
+              Tekan play untuk membuka layar cerita dengan murid yang sudah
+              dipilih.
             </p>
           </div>
 
@@ -816,9 +842,9 @@ export function SessionStartFlow({
               disabled={pending || starting}
               onClick={() =>
                 replaceQuery({
-                  step: "story",
-                  studentId: studentIdParam || null,
-                  categoryId: categoryIdParam,
+                  step: "category",
+                  studentId: studentIdParam || initialStudentId || null,
+                  categoryId: null,
                   storyId: null,
                 })
               }

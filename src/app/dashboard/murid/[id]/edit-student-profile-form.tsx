@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 type EditStudentProfileFormProps = {
   student: {
     id: string;
+    initials: string;
     displayName: string;
     fullName: string | null;
     dateOfBirth: Date | null;
@@ -40,6 +41,7 @@ function toDateInput(value: Date | null): string {
 
 export function EditStudentProfileForm({ student }: EditStudentProfileFormProps) {
   const router = useRouter();
+  const [initials, setInitials] = useState(student.initials);
   const [fullName, setFullName] = useState(student.fullName ?? "");
   const [displayName, setDisplayName] = useState(student.displayName);
   const [dateOfBirth, setDateOfBirth] = useState(toDateInput(student.dateOfBirth));
@@ -73,6 +75,7 @@ export function EditStudentProfileForm({ student }: EditStudentProfileFormProps)
     startTransition(async () => {
       const result = await updateStudent({
         id: student.id,
+        initials,
         fullName: fullName || undefined,
         displayName,
         dateOfBirth: dateOfBirth || undefined,
@@ -101,6 +104,22 @@ export function EditStudentProfileForm({ student }: EditStudentProfileFormProps)
 
   return (
     <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-2 sm:col-span-2">
+        <Label htmlFor="edit-initials">Inisial (kode)</Label>
+        <Input
+          id="edit-initials"
+          required
+          value={initials}
+          onChange={(e) => setInitials(e.target.value.toUpperCase())}
+          disabled={pending}
+          maxLength={12}
+          autoComplete="off"
+          className="max-w-xs font-semibold tracking-wide"
+        />
+        <p className="text-xs text-[var(--cermin-muted,#5c6b73)]">
+          Kode unik yang tampil di daftar dan sesi.
+        </p>
+      </div>
       <div className="space-y-2 sm:col-span-1">
         <Label htmlFor="edit-full-name">Nama lengkap</Label>
         <Input

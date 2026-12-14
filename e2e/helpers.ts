@@ -115,7 +115,7 @@ async function ensureCredentialUser(input: {
 export async function ensureIsolationFixture(): Promise<{
   therapistA: { id: string; email: string; password: string };
   therapistB: { id: string; email: string; password: string };
-  studentOfA: { id: string; displayName: string };
+  studentOfA: { id: string; displayName: string; initials: string };
 }> {
   const prisma = getPrisma();
   const password = "e2e-password-strong";
@@ -140,12 +140,18 @@ export async function ensureIsolationFixture(): Promise<{
   });
 
   const displayName = "E2E Murid Isolasi A";
+  const initials = "E2E-A";
   let student = await prisma.student.findFirst({
     where: { displayName },
   });
   if (!student) {
     student = await prisma.student.create({
-      data: { displayName },
+      data: { displayName, initials },
+    });
+  } else if (!student.initials) {
+    student = await prisma.student.update({
+      where: { id: student.id },
+      data: { initials },
     });
   }
 
@@ -164,13 +170,17 @@ export async function ensureIsolationFixture(): Promise<{
   return {
     therapistA: { ...therapistA, password },
     therapistB: { ...therapistB, password },
-    studentOfA: { id: student.id, displayName },
+    studentOfA: {
+      id: student.id,
+      displayName,
+      initials: student.initials,
+    },
   };
 }
 
 export async function ensureChildModeFixture(): Promise<{
   therapist: { id: string; email: string; password: string };
-  student: { id: string; displayName: string };
+  student: { id: string; displayName: string; initials: string };
   story: { id: string; title: string; categoryId: string };
 }> {
   const prisma = getPrisma();
@@ -199,9 +209,15 @@ export async function ensureChildModeFixture(): Promise<{
   }
 
   const displayName = "E2E Murid Child Mode";
+  const initials = "E2E-CM";
   let student = await prisma.student.findFirst({ where: { displayName } });
   if (!student) {
-    student = await prisma.student.create({ data: { displayName } });
+    student = await prisma.student.create({ data: { displayName, initials } });
+  } else if (!student.initials) {
+    student = await prisma.student.update({
+      where: { id: student.id },
+      data: { initials },
+    });
   }
 
   const existingAssignment = await prisma.therapistAssignment.findFirst({
@@ -308,7 +324,11 @@ export async function ensureChildModeFixture(): Promise<{
 
   return {
     therapist: { ...therapist, password },
-    student: { id: student.id, displayName },
+    student: {
+      id: student.id,
+      displayName,
+      initials: student.initials,
+    },
     story: { id: story.id, title, categoryId: story.categoryId },
   };
 }

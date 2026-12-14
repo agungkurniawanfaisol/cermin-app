@@ -17,6 +17,7 @@ type DashboardHeroProps = {
 
 export function DashboardHero({ name, role, dateLabel }: DashboardHeroProps) {
   const roleLabel = ROLE_LABEL[role] ?? role;
+  const isTherapist = role === "TERAPIS";
 
   return (
     <section
@@ -48,8 +49,9 @@ export function DashboardHero({ name, role, dateLabel }: DashboardHeroProps) {
         {dateLabel}
       </p>
       <p className="relative mt-2 w-full text-sm leading-relaxed text-[var(--cermin-muted,#5c6b73)]">
-        Kelola murid, cerita sosial, dan sesi belajar dipandu. Mode anak ada di
-        halaman Sesi — terpisah dari dasbor ini.
+        {isTherapist
+          ? "Mulai sesi belajar dipandu atau buka Bantuan. Mode anak terbuka dari halaman Sesi."
+          : "Kelola murid, cerita sosial, dan sesi belajar dipandu. Mode anak ada di halaman Sesi — terpisah dari dasbor ini."}
       </p>
 
       <div className="relative mt-6 flex flex-wrap gap-3">
@@ -63,15 +65,17 @@ export function DashboardHero({ name, role, dateLabel }: DashboardHeroProps) {
           <BookOpenCheck className="size-5" aria-hidden />
           Mulai sesi belajar
         </Link>
-        <Link
-          href="/dashboard/murid"
-          className={cn(
-            buttonVariants({ variant: "outline", size: "lg" }),
-            "h-12 cursor-pointer border-[var(--cermin-border,#d9e2ec)] bg-white/80 px-5 text-base",
-          )}
-        >
-          Lihat murid
-        </Link>
+        {!isTherapist ? (
+          <Link
+            href="/dashboard/murid"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "lg" }),
+              "h-12 cursor-pointer border-[var(--cermin-border,#d9e2ec)] bg-white/80 px-5 text-base",
+            )}
+          >
+            Lihat murid
+          </Link>
+        ) : null}
       </div>
     </section>
   );

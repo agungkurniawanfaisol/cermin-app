@@ -14,6 +14,26 @@ export type DashboardShellUser = {
   hasImage: boolean;
 };
 
+/** Pure nav for role — TERAPIS = Sesi + Bantuan only. */
+export function navItemsForRole(role: string): DashboardNavItem[] {
+  if (role === "TERAPIS") {
+    return [
+      { href: "/dashboard/sesi", label: "Sesi" },
+      { href: "/dashboard/bantuan", label: "Bantuan" },
+    ];
+  }
+  return [
+    { href: "/dashboard/murid", label: "Murid" },
+    { href: "/dashboard/cerita", label: "Cerita" },
+    { href: "/dashboard/sesi", label: "Sesi" },
+    ...(role === "ADMIN"
+      ? [{ href: "/dashboard/pengguna", label: "Pengguna" }]
+      : []),
+    { href: "/dashboard/bantuan", label: "Bantuan" },
+    { href: "/dashboard/pengaturan", label: "Pengaturan" },
+  ];
+}
+
 /** Deduped per request — layout chrome shares one session (no avatar DB hit). */
 export const getDashboardShellData = cache(async (): Promise<{
   user: DashboardShellUser;
@@ -25,16 +45,7 @@ export const getDashboardShellData = cache(async (): Promise<{
     getBrandingPublic(),
   ]);
 
-  const navItems: DashboardNavItem[] = [
-    { href: "/dashboard/murid", label: "Murid" },
-    { href: "/dashboard/cerita", label: "Cerita" },
-    { href: "/dashboard/sesi", label: "Sesi" },
-    ...(user.role === "ADMIN"
-      ? [{ href: "/dashboard/pengguna", label: "Pengguna" }]
-      : []),
-    { href: "/dashboard/bantuan", label: "Bantuan" },
-    { href: "/dashboard/pengaturan", label: "Pengaturan" },
-  ];
+  const navItems = navItemsForRole(user.role);
 
   return {
     user: {

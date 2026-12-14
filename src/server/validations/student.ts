@@ -31,7 +31,20 @@ const boolFromForm = z
     return false;
   });
 
+/** Kode inisial publik — normalize uppercase. */
+export const studentInitialsSchema = z
+  .string()
+  .trim()
+  .min(2, "Inisial minimal 2 karakter")
+  .max(12, "Inisial maksimal 12 karakter")
+  .regex(
+    /^[A-Za-z0-9][A-Za-z0-9-]*$/,
+    "Inisial hanya huruf, angka, dan tanda hubung",
+  )
+  .transform((v) => v.toUpperCase());
+
 const studentProfileFields = {
+  initials: studentInitialsSchema,
   displayName: z.string().min(1, "Nama panggilan wajib").max(120),
   fullName: optionalTrimmed(160),
   dateOfBirth: z.string().optional(),

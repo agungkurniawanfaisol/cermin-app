@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { InstallHint } from "@/components/pwa/install-hint";
 import { APP_VERSION, appVersionLabel } from "@/lib/app-version";
 import { requireSession } from "@/server/policies/access";
@@ -9,8 +10,10 @@ import { InstitutionProfileForm } from "./institution-profile-form";
 import { PreferenceForm } from "./preference-form";
 
 async function PengaturanContent() {
-  const [user, pref, branding] = await Promise.all([
-    requireSession(),
+  const user = await requireSession();
+  if (user.role === "TERAPIS") redirect("/dashboard/sesi");
+
+  const [pref, branding] = await Promise.all([
     getMyPreference(),
     getBrandingPublic(),
   ]);

@@ -32,24 +32,13 @@ describe("Session start — entry + fullscreen wizard", () => {
   });
 
   const students = [
-    { id: "student-1", displayName: "Alya" },
-    { id: "student-2", displayName: "Budi" },
+    { id: "student-1", initials: "ALY", displayName: "Alya" },
+    { id: "student-2", initials: "BUD", displayName: "Budi" },
   ];
 
   const stories: sessionsModule.PublishedStoryOption[] = [
     {
       id: "story-1",
-      title: "Giliran Bermain",
-      description: "Cerita bergiliran.",
-      categoryId: "cat-1",
-      categoryName: "Bergiliran",
-      categoryDescription: "Belajar menunggu giliran",
-      categoryCoverUrl: null,
-      pageCount: 4,
-      coverMediaId: null,
-    },
-    {
-      id: "story-2",
       title: "Antre di Kantin",
       description: "",
       categoryId: "cat-1",
@@ -57,6 +46,17 @@ describe("Session start — entry + fullscreen wizard", () => {
       categoryDescription: "Belajar menunggu giliran",
       categoryCoverUrl: null,
       pageCount: 3,
+      coverMediaId: null,
+    },
+    {
+      id: "story-2",
+      title: "Giliran Bermain",
+      description: "Cerita bergiliran.",
+      categoryId: "cat-1",
+      categoryName: "Bergiliran",
+      categoryDescription: "Belajar menunggu giliran",
+      categoryCoverUrl: null,
+      pageCount: 4,
       coverMediaId: null,
     },
     {
@@ -72,46 +72,57 @@ describe("Session start — entry + fullscreen wizard", () => {
     },
   ];
 
-  it("entry play link goes to fullscreen tanpa studentId", () => {
+  it("entry requires murid then navigates with studentId", () => {
     render(
-      <SessionStartEntry hasStudents hasPublishedStories />,
+      <SessionStartEntry
+        hasStudents
+        hasPublishedStories
+        students={students}
+      />,
     );
 
-    const link = screen.getByRole("link", { name: /Mulai Sesi/i });
-    expect(link.getAttribute("href")).toBe("/sesi/mulai?step=category");
+    const startBtn = screen.getByRole("button", { name: /Mulai Sesi/i });
+    expect(startBtn).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Murid"), {
+      target: { value: "student-2" },
+    });
+    expect(startBtn).not.toBeDisabled();
+
+    fireEvent.click(startBtn);
+    expect(pushMock).toHaveBeenCalledWith(
+      "/sesi/mulai?step=category&studentId=student-2",
+    );
   });
 
-  it("fullscreen wizard filters stories by category tanpa pilih murid dulu", () => {
+  it("category click jumps to preview with first story and keeps studentId", () => {
     render(
       <SessionStartFlow
         students={students}
         stories={stories}
+        initialStudentId="student-2"
         initialStep="category"
         fullscreen
       />,
     );
 
     expect(screen.getByRole("region", { name: "Pilih kategori cerita" })).toBeTruthy();
-    expect(screen.queryByLabelText("Murid")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Bergiliran/i }));
-    const storyNav = String(historyPushState.mock.calls.at(-1)?.[2] ?? "");
-    expect(storyNav).toContain("step=story");
-    expect(storyNav).toContain("categoryId=cat-1");
-    expect(storyNav).not.toContain("studentId=");
+    const nav = String(historyPushState.mock.calls.at(-1)?.[2] ?? "");
+    expect(nav).toContain("step=preview");
+    expect(nav).toContain("categoryId=cat-1");
+    // title asc: "Antre di Kantin" = story-1 first in list order as provided
+    expect(nav).toContain("storyId=story-1");
+    expect(nav).toContain("studentId=student-2");
+    expect(nav).not.toContain("step=story");
 
     expect(
-      screen.getByRole("region", { name: /Pilih cerita: Bergiliran/i }),
+      screen.getByRole("region", { name: "Konfirmasi cerita" }),
     ).toBeTruthy();
-    expect(screen.queryByLabelText("Murid")).toBeNull();
-    expect(screen.getByRole("button", { name: /Giliran Bermain/i })).toBeTruthy();
-    expect(screen.getByText("Giliran Bermain")).toBeTruthy();
-    expect(
-      screen.queryByRole("button", { name: /Mengenal Rasa Marah/i }),
-    ).toBeNull();
   });
 
-  it("starts session from preview", async () => {
+  it("starts session from preview with selected student", async () => {
     const startLearningSessionSpy = vi
       .spyOn(sessionsModule, "startLearningSession")
       .mockResolvedValue({
@@ -123,6 +134,7 @@ describe("Session start — entry + fullscreen wizard", () => {
       <SessionStartFlow
         students={students}
         stories={stories}
+        initialStudentId="student-2"
         initialStep="preview"
         initialCategoryId="cat-2"
         initialStoryId="story-3"
@@ -130,12 +142,11 @@ describe("Session start — entry + fullscreen wizard", () => {
       />,
     );
 
-    expect(screen.queryByLabelText("Murid")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Mulai Cerita/i }));
 
     await waitFor(() => {
       expect(startLearningSessionSpy).toHaveBeenCalledWith({
-        studentId: "student-1",
+        studentId: "student-2",
         storyId: "story-3",
       });
     });
@@ -165,6 +176,7 @@ describe("Session start — entry + fullscreen wizard", () => {
       <SessionStartFlow
         students={students}
         stories={manyStories}
+        initialStudentId="student-1"
         initialStep="category"
         fullscreen
       />,
@@ -187,6 +199,7 @@ describe("Session start — entry + fullscreen wizard", () => {
       <SessionStartFlow
         students={students}
         stories={stories}
+        initialStudentId="student-1"
         initialStep="category"
         fullscreen
       />,

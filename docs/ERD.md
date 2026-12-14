@@ -67,14 +67,16 @@ erDiagram
 
 ### Student
 
-| Column                  | Type        | Notes                   |
-| ----------------------- | ----------- | ----------------------- |
-| id                      | UUID PK     |                         |
-| display_name            | text        | Required                |
-| date_of_birth           | date        | Optional                |
-| admin_notes             | text        | Limited; necessary only |
-| status                  | enum        | `ACTIVE`, `ARCHIVED`    |
-| created_at / updated_at | timestamptz |                         |
+| Column                  | Type        | Notes                                      |
+| ----------------------- | ----------- | ------------------------------------------ |
+| id                      | UUID PK     |                                            |
+| initials                | varchar(12) | Required, unique — public label list/sesi  |
+| display_name            | text        | Required — Admin form only, not list/sesi  |
+| full_name               | text        | Optional — Admin form only                 |
+| date_of_birth           | date        | Optional                                   |
+| admin_notes             | text        | Limited; necessary only                    |
+| status                  | enum        | `ACTIVE`, `ARCHIVED`                       |
+| created_at / updated_at | timestamptz |                                            |
 
 ### TherapistAssignment
 

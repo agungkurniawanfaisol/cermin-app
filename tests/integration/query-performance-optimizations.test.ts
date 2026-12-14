@@ -60,6 +60,7 @@ describe("Query performance & security optimizations", () => {
       assertCanAccessStudent.mockResolvedValue(undefined);
       studentFindUnique.mockResolvedValue({
         id: VALID_STUDENT_ID,
+        initials: "BUD",
         displayName: "Budi",
         fullName: "Budi Pratama",
         therapistAssignments: [],
@@ -70,8 +71,10 @@ describe("Query performance & security optimizations", () => {
 
       expect(studentFindUnique).toHaveBeenCalledTimes(1);
       const callArgs = studentFindUnique.mock.calls[0]?.[0];
+      expect(callArgs.select.initials).toBe(true);
       expect(callArgs.select.adminNotes).toBe(false);
       expect(callArgs.select.allergies).toBe(false);
+      expect(result.initials).toBe("BUD");
       expect(result.displayName).toBe("Budi");
       expect(result).not.toHaveProperty("adminNotes");
       expect(result).not.toHaveProperty("allergies");
@@ -85,6 +88,7 @@ describe("Query performance & security optimizations", () => {
       });
       studentFindUnique.mockResolvedValue({
         id: VALID_STUDENT_ID,
+        initials: "BUD",
         displayName: "Budi",
         fullName: "Budi Pratama",
         adminNotes: "Catatan rahasia admin",

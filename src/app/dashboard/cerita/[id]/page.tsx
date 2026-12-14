@@ -74,6 +74,7 @@ async function CeritaDetailContent({
   initialTab: string | null;
 }) {
   const user = await requireSession();
+  if (user.role === "TERAPIS") redirect("/dashboard/sesi");
   const canManage = user.role === "ADMIN" || user.role === "TERAPIS";
 
   let shell: Awaited<ReturnType<typeof getStoryEditorShell>>;

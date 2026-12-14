@@ -69,7 +69,7 @@ function tipForRole(role: SessionUser["role"]): string {
     return "Kelola undangan pengguna, pastikan murid punya terapis, lalu mulai sesi belajar pertama.";
   }
   if (role === "TERAPIS") {
-    return "Buka murid yang ditugaskan, pilih cerita yang sudah dipublikasikan, lalu jalankan sesi bersama.";
+    return "Buka halaman Sesi, pilih murid dan cerita yang siap, lalu jalankan sesi bersama.";
   }
   return "Lihat anak yang terhubung, baca cerita bersama, dan catat observasi rumah setelah sesi.";
 }
@@ -112,7 +112,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
               id: true,
               startedAt: true,
               endedAt: true,
-              student: { select: { displayName: true } },
+              student: { select: { initials: true } },
               story: { select: { title: true } },
             },
           })
@@ -128,7 +128,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
       id: s.id,
       startedAt: s.startedAt,
       endedAt: s.endedAt,
-      studentName: s.student.displayName,
+      studentName: s.student.initials,
       storyTitle: s.story.title,
     })),
     tip: tipForRole(user.role),

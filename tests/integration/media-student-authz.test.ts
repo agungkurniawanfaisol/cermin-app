@@ -320,7 +320,7 @@ describe("getSessionForReader personalized image prioritization", () => {
       startedAt: new Date(),
       endedAt: null,
       ledByUserId: "terapis-1",
-      student: { id: studentIdA, displayName: "Alya" },
+      student: { id: studentIdA, initials: "ALY", displayName: "Alya" },
       story: {
         id: storyId,
         title: "Giliran Bermain",
@@ -365,7 +365,7 @@ describe("getSessionForReader personalized image prioritization", () => {
 
     assertCanReadSession.mockResolvedValue(undefined);
     listActiveStudentsForSessionMock.mockResolvedValue([
-      { id: studentIdA, displayName: "Alya" },
+      { id: studentIdA, initials: "ALY", displayName: "Alya" },
     ]);
 
     const session = await getSessionForReader(sessionId);
@@ -414,7 +414,7 @@ describe("getSessionForReader personalized image prioritization", () => {
       startedAt: new Date(),
       endedAt: null,
       ledByUserId: "terapis-1",
-      student: { id: studentIdA, displayName: "Alya" },
+      student: { id: studentIdA, initials: "ALY", displayName: "Alya" },
       story: {
         id: storyId,
         title: "Giliran Bermain",
@@ -459,7 +459,7 @@ describe("getSessionForReader personalized image prioritization", () => {
 
     assertCanReadSession.mockResolvedValue(undefined);
     listActiveStudentsForSessionMock.mockResolvedValue([
-      { id: studentIdA, displayName: "Alya" },
+      { id: studentIdA, initials: "ALY", displayName: "Alya" },
     ]);
 
     const session = await getSessionForReader(sessionId);
@@ -500,7 +500,7 @@ describe("getSessionForReader personalized image prioritization", () => {
       startedAt: new Date(),
       endedAt: null,
       ledByUserId: "terapis-1",
-      student: { id: studentIdA, displayName: "Alya" },
+      student: { id: studentIdA, initials: "ALY", displayName: "Alya" },
       story: {
         id: storyId,
         title: "Giliran Bermain",
@@ -534,7 +534,7 @@ describe("getSessionForReader personalized image prioritization", () => {
     });
     assertCanReadSession.mockResolvedValue(undefined);
     listActiveStudentsForSessionMock.mockResolvedValue([
-      { id: studentIdA, displayName: "Alya" },
+      { id: studentIdA, initials: "ALY", displayName: "Alya" },
     ]);
 
     const session = await getSessionForReader(sessionId);

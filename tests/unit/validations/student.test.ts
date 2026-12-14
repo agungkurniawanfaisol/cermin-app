@@ -8,21 +8,34 @@ import {
 } from "@/server/validations/student";
 
 describe("createStudentSchema", () => {
-  it("requires displayName", () => {
-    const result = createStudentSchema.safeParse({ displayName: "" });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0]?.message).toBe("Nama panggilan wajib");
+  it("requires initials and displayName", () => {
+    const noInitials = createStudentSchema.safeParse({ displayName: "Alya" });
+    expect(noInitials.success).toBe(false);
+
+    const emptyName = createStudentSchema.safeParse({
+      initials: "ALY",
+      displayName: "",
+    });
+    expect(emptyName.success).toBe(false);
+    if (!emptyName.success) {
+      expect(emptyName.error.issues[0]?.message).toBe("Nama panggilan wajib");
     }
   });
 
-  it("accepts displayName only", () => {
-    const result = createStudentSchema.safeParse({ displayName: "Alya" });
+  it("accepts initials + displayName", () => {
+    const result = createStudentSchema.safeParse({
+      initials: "aly",
+      displayName: "Alya",
+    });
     expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.initials).toBe("ALY");
+    }
   });
 
   it("accepts optional ISO date and notes", () => {
     const result = createStudentSchema.safeParse({
+      initials: "ALY",
       displayName: "Alya",
       dateOfBirth: "2018-05-12",
       adminNotes: "Catatan singkat",
@@ -32,6 +45,7 @@ describe("createStudentSchema", () => {
 
   it("rejects adminNotes over 2000 chars", () => {
     const result = createStudentSchema.safeParse({
+      initials: "ALY",
       displayName: "Alya",
       adminNotes: "x".repeat(2001),
     });
@@ -40,6 +54,7 @@ describe("createStudentSchema", () => {
 
   it("accepts optional parentId and relationLabel", () => {
     const result = createStudentSchema.safeParse({
+      initials: "ALY",
       displayName: "Alya",
       parentId: "6ba7b811-9dad-11d1-80b4-00c04fd430c8",
       relationLabel: "Ibu",
@@ -49,6 +64,7 @@ describe("createStudentSchema", () => {
 
   it("rejects invalid parentId", () => {
     const result = createStudentSchema.safeParse({
+      initials: "ALY",
       displayName: "Alya",
       parentId: "bukan-uuid",
     });
@@ -60,6 +76,7 @@ describe("updateStudentSchema", () => {
   it("requires uuid id", () => {
     const result = updateStudentSchema.safeParse({
       id: "not-uuid",
+      initials: "ALY",
       displayName: "Alya",
     });
     expect(result.success).toBe(false);

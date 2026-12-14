@@ -551,8 +551,18 @@ async function ensureCategories(): Promise<Map<string, string>> {
   return map;
 }
 
+function seedInitials(displayName: string, index: number): string {
+  const base = displayName
+    .replace(/[^A-Za-z0-9]/g, "")
+    .toUpperCase()
+    .slice(0, 8);
+  const core = base.length >= 2 ? base : `M${index + 1}`;
+  return `${core}`.slice(0, 12);
+}
+
 async function ensureStudent(opts: {
   displayName: string;
+  initials?: string;
   fullName: string;
   dob?: string;
   homeAddress: string;
@@ -566,8 +576,17 @@ async function ensureStudent(opts: {
   preferDimLight?: boolean;
   sensoryNotes?: string;
   allergies?: string;
+  seedIndex?: number;
 }) {
+  const initials = (
+    opts.initials ?? seedInitials(opts.displayName, opts.seedIndex ?? 0)
+  )
+    .trim()
+    .toUpperCase()
+    .slice(0, 12);
+
   const profile = {
+    initials,
     fullName: opts.fullName,
     homeAddress: opts.homeAddress,
     rt: opts.rt,
@@ -586,10 +605,16 @@ async function ensureStudent(opts: {
     where: { displayName: opts.displayName, adminNotes: { contains: "[seed]" } },
   });
   if (found) {
-    if (!found.fullName || !found.emergencyContactName) {
+    if (!found.fullName || !found.emergencyContactName || !found.initials) {
       return prisma.student.update({
         where: { id: found.id },
         data: profile,
+      });
+    }
+    if (found.initials !== initials) {
+      return prisma.student.update({
+        where: { id: found.id },
+        data: { initials },
       });
     }
     return found;
@@ -603,7 +628,7 @@ async function ensureStudent(opts: {
       status: StudentStatus.ACTIVE,
     },
   });
-  console.log("  + student", opts.displayName);
+  console.log("  + student", initials, opts.displayName);
   return created;
 }
 
@@ -1064,6 +1089,8 @@ async function main() {
     students.push(
       await ensureStudent({
         displayName: s.name,
+        initials: seedInitials(s.name, i),
+        seedIndex: i,
         fullName: s.fullName,
         dob: s.dob,
         homeAddress: s.homeAddress,

@@ -13,6 +13,7 @@ export type ParentOption = { id: string; name: string; email: string };
 
 export function CreateStudentForm({ parents }: { parents: ParentOption[] }) {
   const router = useRouter();
+  const [initials, setInitials] = useState("");
   const [fullName, setFullName] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
@@ -35,6 +36,7 @@ export function CreateStudentForm({ parents }: { parents: ParentOption[] }) {
   const [pending, startTransition] = useTransition();
 
   function resetForm() {
+    setInitials("");
     setFullName("");
     setDisplayName("");
     setDateOfBirth("");
@@ -60,6 +62,7 @@ export function CreateStudentForm({ parents }: { parents: ParentOption[] }) {
     setError(null);
     startTransition(async () => {
       const result = await createStudent({
+        initials,
         fullName: fullName || undefined,
         displayName,
         dateOfBirth: dateOfBirth || undefined,
@@ -95,13 +98,30 @@ export function CreateStudentForm({ parents }: { parents: ParentOption[] }) {
         Foto profil diunggah di halaman detail setelah murid dibuat.
       </p>
       <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2 sm:col-span-2">
+          <Label htmlFor="student-initials">Inisial (kode)</Label>
+          <Input
+            id="student-initials"
+            required
+            value={initials}
+            onChange={(e) => setInitials(e.target.value.toUpperCase())}
+            placeholder="Contoh: AS atau M-01"
+            disabled={pending}
+            maxLength={12}
+            autoComplete="off"
+            className="max-w-xs font-semibold tracking-wide"
+          />
+          <p className="text-xs text-[var(--cermin-muted,#5c6b73)]">
+            Kode unik yang tampil di daftar dan sesi — bukan nama asli.
+          </p>
+        </div>
         <div className="space-y-2">
           <Label htmlFor="student-full-name">Nama lengkap</Label>
           <Input
             id="student-full-name"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            placeholder="Sesuai dokumen / akta"
+            placeholder="Sesuai dokumen / akta (Admin saja)"
             disabled={pending}
             maxLength={160}
           />
@@ -113,7 +133,7 @@ export function CreateStudentForm({ parents }: { parents: ParentOption[] }) {
             required
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            placeholder="Dipakai di daftar & mode anak"
+            placeholder="Hanya di form Admin"
             disabled={pending}
           />
         </div>

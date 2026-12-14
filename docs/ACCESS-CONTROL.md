@@ -26,6 +26,12 @@
 
 No `MURID` role in MVP.
 
+### Dashboard UI scope (product)
+
+- **`ADMIN`:** full dashboard (murid, cerita, sesi, pengguna, bantuan, pengaturan).
+- **`TERAPIS`:** dashboard nav/home limited to **Sesi** + **Bantuan** (plus ringkas home + PWA install). Deep links to `/dashboard/murid`, `/dashboard/cerita`, `/dashboard/pengaturan` redirect to `/dashboard/sesi`. Session start + `/belajar/[sessionId]` remain for assigned students.
+- **`ORANG_TUA`:** unchanged from parent matrix (linked children).
+
 ## 3. Relationship rules
 
 ### TherapistAssignment

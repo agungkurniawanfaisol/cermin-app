@@ -9,10 +9,7 @@ import {
   countPublishedStoriesForSession,
   listLearningSessionsForViewer,
 } from "@/server/actions/sessions";
-import {
-  requireSession,
-  userHasAnyStudentAccess,
-} from "@/server/policies/access";
+import { requireSession } from "@/server/policies/access";
 import { CalmSenseBackdrop } from "@/components/calm/calm-sense-backdrop";
 import { SessionStartEntry } from "./session-start-entry";
 import { SesiPageTabs } from "./sesi-page-tabs";
@@ -53,7 +50,7 @@ function SesiShell({ children }: { children: ReactNode }) {
           Sesi belajar
         </h1>
         <p className="mt-0.5 sm:mt-2 text-xs sm:text-sm text-[var(--cermin-muted,#5c6b73)] line-clamp-1 sm:line-clamp-none">
-          Tekan play untuk memilih cerita di layar penuh, atau buka riwayat sesi
+          Pilih murid, lalu kategori cerita di layar penuh — atau buka riwayat
           di tab sebelah.
         </p>
         {children}
@@ -78,15 +75,16 @@ function SesiBodySkeleton() {
 }
 
 async function MulaiPanel() {
-  const user = await requireSession();
-  const [hasStudents, publishedCount] = await Promise.all([
-    userHasAnyStudentAccess(user),
+  await requireSession();
+  const [students, publishedCount] = await Promise.all([
+    listActiveStudentsForSession(),
     countPublishedStoriesForSession(),
   ]);
   return (
     <SessionStartEntry
-      hasStudents={hasStudents}
+      hasStudents={students.length > 0}
       hasPublishedStories={publishedCount > 0}
+      students={students}
     />
   );
 }
@@ -150,7 +148,7 @@ async function RiwayatPanel({
             allLabel: "Semua murid",
             options: students.map((s) => ({
               value: s.id,
-              label: s.displayName,
+              label: s.initials,
             })),
           },
         ]}

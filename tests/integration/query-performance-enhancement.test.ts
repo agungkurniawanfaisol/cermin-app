@@ -147,7 +147,7 @@ describe("Query Performance & Caching Enhancements", () => {
           id: VALID_SESSION_ID,
           startedAt: new Date(),
           endedAt: null,
-          student: { id: VALID_STUDENT_A, displayName: "Alya" },
+          student: { id: VALID_STUDENT_A, initials: "ALY", displayName: "Alya" },
           story: { id: "story-1", title: "Cerita 1" },
           ledBy: { id: "therapist-1", name: "Terapis Satu" },
         },
@@ -204,7 +204,7 @@ describe("Query Performance & Caching Enhancements", () => {
         audioEnabled: true,
       });
       listActiveStudentsForSessionMock.mockResolvedValue([
-        { id: VALID_STUDENT_A, displayName: "Alya" },
+        { id: VALID_STUDENT_A, initials: "ALY", displayName: "Alya" },
       ]);
 
       learningSessionFindUnique.mockResolvedValue({
@@ -214,7 +214,7 @@ describe("Query Performance & Caching Enhancements", () => {
         studentId: VALID_STUDENT_A,
         storyId: "story-1",
         ledByUserId: "therapist-1",
-        student: { id: VALID_STUDENT_A, displayName: "Alya" },
+        student: { id: VALID_STUDENT_A, initials: "ALY", displayName: "Alya" },
         story: {
           id: "story-1",
           title: "Cerita Bersama",

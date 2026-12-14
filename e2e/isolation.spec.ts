@@ -26,13 +26,13 @@ test.describe("isolation", () => {
     await page.goto("/dashboard/murid");
     await expect(page.getByRole("heading", { name: "Murid" })).toBeVisible();
     await expect(
-      page.getByRole("link", { name: fixture.studentOfA.displayName }),
+      page.getByRole("link", { name: fixture.studentOfA.initials }),
     ).toHaveCount(0);
 
     await page.goto(`/dashboard/murid/${fixture.studentOfA.id}`);
     await expect(page).toHaveURL(/\/dashboard\/murid$/);
     await expect(
-      page.getByRole("heading", { name: fixture.studentOfA.displayName }),
+      page.getByRole("heading", { name: fixture.studentOfA.initials }),
     ).toHaveCount(0);
   });
 });

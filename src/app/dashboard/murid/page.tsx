@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ListFilters } from "@/components/dashboard/list-filters";
 import { ListPagination } from "@/components/dashboard/list-pagination";
 import { ListStatusTabs } from "@/components/dashboard/list-status-tabs";
@@ -20,6 +21,7 @@ async function MuridContent({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requireSession();
+  if (user.role === "TERAPIS") redirect("/dashboard/sesi");
   const isAdmin = user.role === "ADMIN";
   const raw = toInput(await searchParams);
   // Default tab Aktif bila ?status kosong.
@@ -81,7 +83,7 @@ async function MuridContent({
 
       <div className={isAdmin ? "mt-4" : "mt-6"}>
         <ListFilters
-          searchPlaceholder="Cari nama atau telepon…"
+          searchPlaceholder="Cari inisial atau telepon…"
           defaultSortValue="name:asc"
           sortOptions={[
             { value: "name:asc", label: "Nama A→Z" },

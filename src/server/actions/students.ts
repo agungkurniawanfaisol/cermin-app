@@ -51,6 +51,7 @@ function parseOptionalDob(value: string | undefined): Date | null | undefined {
 
 export type ListedStudent = {
   id: string;
+  initials: string;
   displayName: string;
   fullName: string | null;
   phone: string | null;
@@ -63,6 +64,7 @@ export type ListedStudent = {
 
 const studentListSelect = {
   id: true,
+  initials: true,
   displayName: true,
   fullName: true,
   phone: true,
@@ -72,6 +74,20 @@ const studentListSelect = {
   archivedAt: true,
   createdAt: true,
 } as const;
+
+function isUniqueInitialsError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: string }).code === "P2002" &&
+    "meta" in error &&
+    Array.isArray((error as { meta?: { target?: unknown } }).meta?.target) &&
+    (
+      (error as { meta: { target: string[] } }).meta.target as string[]
+    ).includes("initials")
+  );
+}
 
 export async function listStudentsForViewer(
   raw: ListQueryInput = {},
@@ -125,13 +141,18 @@ export async function listStudentsForViewer(
   }
 
   if (parsed.q) {
-    and.push({
-      OR: [
+    const qOr: Prisma.StudentWhereInput[] = [
+      { initials: { contains: parsed.q, mode: "insensitive" } },
+      { phone: { contains: parsed.q, mode: "insensitive" } },
+    ];
+    // Admin may still search real names to find legacy rows.
+    if (user.role === "ADMIN") {
+      qOr.push(
         { displayName: { contains: parsed.q, mode: "insensitive" } },
         { fullName: { contains: parsed.q, mode: "insensitive" } },
-        { phone: { contains: parsed.q, mode: "insensitive" } },
-      ],
-    });
+      );
+    }
+    and.push({ OR: qOr });
   }
 
   const where: Prisma.StudentWhereInput =
@@ -140,7 +161,7 @@ export async function listStudentsForViewer(
   const orderBy: Prisma.StudentOrderByWithRelationInput =
     parsed.sort === "createdAt"
       ? { createdAt: parsed.order }
-      : { displayName: parsed.order };
+      : { initials: parsed.order };
 
   // Count + page in parallel (was waterfall ~2 round-trips).
   const skip = (Math.max(parsed.page, 1) - 1) * parsed.pageSize;
@@ -166,7 +187,7 @@ export async function listStudentsForViewer(
 /** Compact active list for session start dropdown (capped). */
 /** Deduped per RSC request (filter + form mulai sesi). */
 export const listActiveStudentsForSession = cache(async (): Promise<
-  Array<{ id: string; displayName: string }>
+  Array<{ id: string; initials: string; displayName: string }>
 > => {
   const user = await requireSession();
 
@@ -194,8 +215,8 @@ export const listActiveStudentsForSession = cache(async (): Promise<
       status: StudentStatus.ACTIVE,
       ...(allowedStudentIds !== null ? { id: { in: allowedStudentIds } } : {}),
     },
-    select: { id: true, displayName: true },
-    orderBy: { displayName: "asc" },
+    select: { id: true, initials: true, displayName: true },
+    orderBy: { initials: "asc" },
     take: 50,
   });
 });
@@ -243,6 +264,7 @@ export async function getStudentDetail(
     where: { id: studentId },
     select: {
       id: true,
+      initials: true,
       displayName: true,
       fullName: true,
       dateOfBirth: true,
@@ -310,6 +332,7 @@ export async function createStudent(
     }
 
     const {
+      initials,
       displayName,
       fullName,
       dateOfBirth,
@@ -344,6 +367,7 @@ export async function createStudent(
     const { student, linkId } = await prisma.$transaction(async (tx) => {
       const created = await tx.student.create({
         data: {
+          initials,
           displayName,
           fullName: fullName ?? null,
           dateOfBirth: dob ?? null,
@@ -384,7 +408,7 @@ export async function createStudent(
       entityType: "Student",
       entityId: student.id,
       metadata: {
-        displayName,
+        initials,
         ...(parentId ? { parentId, relationLabel: relationLabel || null } : {}),
       },
     });
@@ -402,6 +426,9 @@ export async function createStudent(
     revalidatePath("/dashboard/murid");
     return { ok: true, data: { id: student.id } };
   } catch (error) {
+    if (isUniqueInitialsError(error)) {
+      return { ok: false, error: "Inisial sudah dipakai" };
+    }
     return {
       ok: false,
       error: toActionError(error, "Gagal membuat murid"),
@@ -424,6 +451,7 @@ export async function updateStudent(
 
     const {
       id,
+      initials,
       displayName,
       fullName,
       dateOfBirth,
@@ -453,6 +481,7 @@ export async function updateStudent(
     await prisma.student.update({
       where: { id },
       data: {
+        initials,
         displayName,
         fullName: nullIfEmpty(fullName),
         ...(dob !== undefined ? { dateOfBirth: dob } : {}),
@@ -479,13 +508,16 @@ export async function updateStudent(
       action: "student.update",
       entityType: "Student",
       entityId: id,
-      metadata: { displayName },
+      metadata: { initials },
     });
 
     revalidatePath("/dashboard/murid");
     revalidatePath(`/dashboard/murid/${id}`);
     return { ok: true, data: { id } };
   } catch (error) {
+    if (isUniqueInitialsError(error)) {
+      return { ok: false, error: "Inisial sudah dipakai" };
+    }
     return {
       ok: false,
       error: toActionError(error, "Gagal memperbarui murid"),
