@@ -27,7 +27,7 @@ async function CeritaContent({
 }) {
   const user = await requireSession();
   if (user.role === "TERAPIS") redirect("/dashboard/sesi");
-  const canManage = user.role === "ADMIN" || user.role === "TERAPIS";
+  const canManage = user.role === "ADMIN";
   const canArchive = user.role === "ADMIN";
   const raw = toInput(await searchParams);
 

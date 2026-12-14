@@ -75,7 +75,7 @@ async function CeritaDetailContent({
 }) {
   const user = await requireSession();
   if (user.role === "TERAPIS") redirect("/dashboard/sesi");
-  const canManage = user.role === "ADMIN" || user.role === "TERAPIS";
+  const canManage = user.role === "ADMIN";
 
   let shell: Awaited<ReturnType<typeof getStoryEditorShell>>;
   let categories: Awaited<ReturnType<typeof listActiveCategories>> = [];
@@ -232,12 +232,7 @@ async function CeritaDetailContent({
       pages={pages}
       previewPages={previewPages}
       versions={versions}
-      canRestoreVersion={
-        user.role === "ADMIN" ||
-        (user.role === "TERAPIS" &&
-          shell.status === StoryStatus.DRAFT &&
-          shell.createdById === user.id)
-      }
+      canRestoreVersion={user.role === "ADMIN"}
       archivedReason={shell.archivedReason}
     />
   );
