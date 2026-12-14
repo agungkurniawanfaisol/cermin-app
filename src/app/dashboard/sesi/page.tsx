@@ -50,8 +50,8 @@ function SesiShell({ children }: { children: ReactNode }) {
           Sesi belajar
         </h1>
         <p className="mt-0.5 sm:mt-2 text-xs sm:text-sm text-[var(--cermin-muted,#5c6b73)] line-clamp-1 sm:line-clamp-none">
-          Pilih murid, lalu kategori cerita di layar penuh — atau buka riwayat
-          di tab sebelah.
+          Ketuk kartu inisial murid, lalu kategori cerita — atau buka riwayat di
+          tab sebelah.
         </p>
         {children}
       </div>

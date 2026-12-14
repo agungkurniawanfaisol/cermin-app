@@ -72,7 +72,7 @@ describe("Session start — entry + fullscreen wizard", () => {
     },
   ];
 
-  it("entry requires murid then navigates with studentId", () => {
+  it("entry card initials navigates with studentId", () => {
     render(
       <SessionStartEntry
         hasStudents
@@ -81,15 +81,7 @@ describe("Session start — entry + fullscreen wizard", () => {
       />,
     );
 
-    const startBtn = screen.getByRole("button", { name: /Mulai Sesi/i });
-    expect(startBtn).toBeDisabled();
-
-    fireEvent.change(screen.getByLabelText("Murid"), {
-      target: { value: "student-2" },
-    });
-    expect(startBtn).not.toBeDisabled();
-
-    fireEvent.click(startBtn);
+    fireEvent.click(screen.getByRole("button", { name: /Mulai sesi untuk BUD/i }));
     expect(pushMock).toHaveBeenCalledWith(
       "/sesi/mulai?step=category&studentId=student-2",
     );

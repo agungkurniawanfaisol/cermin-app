@@ -18,22 +18,20 @@ test.describe("Sesi & Mulai Sesi landscape viewport (zero-scroll & legible typog
     await loginAs(page, fixture.therapist.email, fixture.therapist.password);
     await expect(page).toHaveURL(/\/dashboard/);
 
-    // Screen A: /dashboard/sesi — pilih murid dulu
+    // Screen A: /dashboard/sesi — ketuk kartu inisial
     await page.goto("/dashboard/sesi");
-    const studentSelect = page.getByLabel("Murid");
-    await expect(studentSelect).toBeVisible();
-    await studentSelect.selectOption({ index: 1 });
-
-    const startBtn = page.getByRole("button", { name: /Mulai Sesi/i });
-    await expect(startBtn).toBeEnabled();
-    const startBtnBox = await startBtn.boundingBox();
-    expect(startBtnBox).not.toBeNull();
-    if (startBtnBox) {
-      expect(startBtnBox.y + startBtnBox.height).toBeLessThanOrEqual(390);
+    const studentList = page.getByRole("list", { name: "Daftar murid" });
+    await expect(studentList).toBeVisible();
+    const studentCard = studentList.getByRole("button").first();
+    await expect(studentCard).toBeVisible();
+    const cardBox = await studentCard.boundingBox();
+    expect(cardBox).not.toBeNull();
+    if (cardBox) {
+      expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(390);
     }
 
     // Screen B: /sesi/mulai?step=category&studentId=…
-    await startBtn.click();
+    await studentCard.click();
     await expect(page).toHaveURL(/\/sesi\/mulai\?step=category.*studentId=/);
 
     const categoryRegion = page.getByRole("region", { name: "Pilih kategori cerita" });
@@ -92,20 +90,19 @@ test.describe("Sesi & Mulai Sesi landscape viewport (zero-scroll & legible typog
     await expect(page).toHaveURL(/\/dashboard/);
 
     await page.goto("/dashboard/sesi");
-    const studentSelect = page.getByLabel("Murid");
-    await expect(studentSelect).toBeVisible();
-    await studentSelect.selectOption({ index: 1 });
-    const startBtn = page.getByRole("button", { name: /Mulai Sesi/i });
-    await expect(startBtn).toBeEnabled();
+    const studentCard = page
+      .getByRole("list", { name: "Daftar murid" })
+      .getByRole("button")
+      .first();
+    await expect(studentCard).toBeVisible();
 
     // Tanpa studentId → redirect balik dashboard/sesi
     await page.goto("/sesi/mulai?step=category");
     await expect(page).toHaveURL(/\/dashboard\/sesi/);
 
     // Dengan studentId + preview deep link
-    const studentId = await studentSelect.inputValue();
     await page.goto(
-      `/sesi/mulai?step=preview&studentId=${studentId}&categoryId=${fixture.story.categoryId}&storyId=${fixture.story.id}`,
+      `/sesi/mulai?step=preview&studentId=${fixture.student.id}&categoryId=${fixture.story.categoryId}&storyId=${fixture.story.id}`,
     );
     const previewRegion = page.getByRole("region", { name: "Konfirmasi cerita" });
     await expect(previewRegion).toBeVisible();
@@ -123,13 +120,12 @@ test.describe("Sesi & Mulai Sesi landscape viewport (zero-scroll & legible typog
     await expect(page).toHaveURL(/\/dashboard/);
 
     await page.goto("/dashboard/sesi");
-    const studentSelect = page.getByLabel("Murid");
-    await expect(studentSelect).toBeVisible();
-    await studentSelect.selectOption({ index: 1 });
-    const studentId = await studentSelect.inputValue();
+    await expect(
+      page.getByRole("list", { name: "Daftar murid" }),
+    ).toBeVisible();
 
     await page.goto(
-      `/sesi/mulai?step=category&studentId=${studentId}`,
+      `/sesi/mulai?step=category&studentId=${fixture.student.id}`,
     );
     const categoryRegion = page.getByRole("region", { name: "Pilih kategori cerita" });
     await expect(categoryRegion).toBeVisible();
