@@ -136,18 +136,21 @@
   --sidebar-ring: var(--focus);
 }
 
-/* Windows XP Silver skin — calm, low-chroma; does not replace CERMIN */
+/* Windows XP Silver klasik+ — low-chroma SEN-safe; no Luna blue */
 [data-theme="xp"] {
-  --bg: #f0f0f0;
-  --surface: #f8f8f8;
-  --text: #2a2a2a;
-  --cermin-muted: #5a5a5a;
-  --cermin-border: #c0c0c0;
+  --bg: #ece9d8;
+  --surface: #f3f3f3;
+  --text: #1a1a1a;
+  --cermin-muted: #555555;
+  --cermin-border: #808080;
   --cermin-accent: #6b7c8a;
-  --accent-soft: #e8eaed;
-  --focus: #556270;
+  --accent-soft: #e0e0e0;
+  --focus: #4a5560;
   --danger: #9b2c2c;
   --success: #2f6f4e;
+
+  --font-sans: "Tahoma", "MS Sans Serif", "Comic Neue", cursive, sans-serif;
+  --font-heading: "Tahoma", "MS Sans Serif", "Comic Neue", cursive, sans-serif;
 
   --background: var(--bg);
   --foreground: var(--text);
@@ -157,33 +160,33 @@
   --popover-foreground: var(--text);
   --primary: var(--cermin-accent);
   --primary-foreground: #ffffff;
-  --secondary: #e4e4e4;
+  --secondary: #d4d0c8;
   --secondary-foreground: var(--text);
-  --muted: #e8eaed;
+  --muted: #e0e0e0;
   --muted-foreground: var(--cermin-muted);
-  --accent: #e8eaed;
+  --accent: #e0e0e0;
   --accent-foreground: var(--text);
   --destructive: var(--danger);
-  --border: #c0c0c0;
-  --input: #a0a0a0;
+  --border: #808080;
+  --input: #808080;
   --ring: var(--focus);
-  --radius: 0.125rem;
-  --sidebar: #ececec;
+  --radius: 0;
+  --sidebar: #d4d0c8;
   --sidebar-foreground: var(--text);
   --sidebar-primary: var(--cermin-accent);
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e8eaed;
+  --sidebar-accent: #e0e0e0;
   --sidebar-accent-foreground: var(--text);
-  --sidebar-border: #c0c0c0;
+  --sidebar-border: #808080;
   --sidebar-ring: var(--focus);
 
-  --xp-title-top: #fafafa;
-  --xp-title-mid: #e8e8e8;
-  --xp-title-bot: #d4d4d4;
-  --xp-face: #ececec;
+  --xp-title-top: #ffffff;
+  --xp-title-mid: #d4d0c8;
+  --xp-title-bot: #b8b4a8;
+  --xp-face: #d4d0c8;
   --xp-face-light: #ffffff;
-  --xp-face-dark: #a0a0a0;
-  --xp-face-darker: #6a6a6a;
+  --xp-face-dark: #808080;
+  --xp-face-darker: #404040;
 }
 
 .dark {
@@ -1019,49 +1022,68 @@ button.group .belajar-sound-viz {
   }
 }
 
-/* ——— XP Silver chrome (scoped; CERMIN unchanged) ——— */
+/* ——— XP Silver klasik+ chrome (CERMIN unchanged) ——— */
+[data-theme="xp"] {
+  font-family: "Tahoma", "MS Sans Serif", "Comic Neue", cursive, sans-serif;
+}
+
 [data-theme="xp"] .belajar-root {
-  --belajar-ground: #eef0f2;
+  --belajar-ground: #ece9d8;
   --belajar-page: #ffffff;
-  --belajar-ink: #2a2a2a;
-  --belajar-quiet: #5a5a5a;
-  --belajar-line: #c0c0c0;
+  --belajar-ink: #1a1a1a;
+  --belajar-quiet: #555555;
+  --belajar-line: #808080;
   --belajar-accent: #6b7c8a;
-  --belajar-accent-soft: #e8eaed;
-  --belajar-focus: #556270;
+  --belajar-accent-soft: #e0e0e0;
+  --belajar-focus: #4a5560;
   background-color: var(--belajar-ground);
   color: var(--belajar-ink);
+  font-family: inherit;
 }
 
 [data-theme="xp"] .dashboard-chrome-topbar {
-  border-bottom: 1px solid var(--xp-face-dark) !important;
+  border-style: solid !important;
+  border-width: 2px 2px 2px 2px !important;
+  border-color: var(--xp-face-light) var(--xp-face-darker) var(--xp-face-darker)
+    var(--xp-face-light) !important;
   background: linear-gradient(
     180deg,
     var(--xp-title-top) 0%,
-    var(--xp-title-mid) 50%,
+    var(--xp-title-mid) 48%,
     var(--xp-title-bot) 100%
   ) !important;
   color: var(--text);
+  box-shadow: inset 0 -1px 0 var(--xp-face-dark);
 }
 
 [data-theme="xp"] .dashboard-chrome-topbar button:hover {
-  background-color: color-mix(in srgb, var(--xp-face-dark) 12%, transparent) !important;
+  background-color: color-mix(in srgb, var(--xp-face-dark) 18%, transparent) !important;
 }
 
 [data-theme="xp"] .dashboard-chrome-sidebar {
-  border-right: 1px solid var(--xp-face-dark) !important;
+  border-right: none !important;
+  border-style: solid !important;
+  border-width: 2px !important;
+  border-color: var(--xp-face-light) var(--xp-face-darker) var(--xp-face-darker)
+    var(--xp-face-light) !important;
   background: var(--xp-face) !important;
-  box-shadow: inset -1px 0 0 var(--xp-face-light);
+  box-shadow: inset -2px 0 0 var(--xp-face-dark);
 }
 
 [data-theme="xp"] .group\/button,
 [data-theme="xp"] button[data-slot="button"],
 [data-theme="xp"] [data-slot="button"] {
-  border-radius: 0.125rem !important;
+  border-radius: 0 !important;
   border-style: outset !important;
   border-width: 2px !important;
   border-color: var(--xp-face-light) var(--xp-face-darker) var(--xp-face-darker)
     var(--xp-face-light) !important;
+  background-image: linear-gradient(
+    180deg,
+    var(--xp-face-light) 0%,
+    var(--xp-face) 45%,
+    var(--xp-title-bot) 100%
+  ) !important;
   box-shadow: none !important;
 }
 
@@ -1071,6 +1093,8 @@ button.group .belajar-sound-viz {
   border-style: inset !important;
   border-color: var(--xp-face-darker) var(--xp-face-light) var(--xp-face-light)
     var(--xp-face-darker) !important;
+  background-image: none !important;
+  background-color: var(--xp-face) !important;
   transform: none !important;
 }
 
@@ -1080,22 +1104,43 @@ button.group .belajar-sound-viz {
   border-radius: 0 !important;
   border: 2px inset var(--xp-face-dark) !important;
   background: #ffffff !important;
+  box-shadow: inset 1px 1px 0 var(--xp-face-darker);
 }
 
 [data-theme="xp"] .rounded-lg,
 [data-theme="xp"] .rounded-xl,
 [data-theme="xp"] .rounded-2xl,
-[data-theme="xp"] .rounded-md {
-  border-radius: 0.125rem;
+[data-theme="xp"] .rounded-md,
+[data-theme="xp"] .rounded-3xl {
+  border-radius: 0 !important;
+}
+
+/* Panel / card: classic window face */
+[data-theme="xp"] main .rounded-xl,
+[data-theme="xp"] main .rounded-2xl,
+[data-theme="xp"] main .border {
+  border-width: 2px;
+  border-style: solid;
+  border-color: var(--xp-face-light) var(--xp-face-darker) var(--xp-face-darker)
+    var(--xp-face-light);
+  background-color: var(--surface);
+  box-shadow: inset 1px 1px 0 var(--xp-face-light);
 }
 
 [data-theme="xp"] .cermin-hover-card:hover {
   background-color: var(--accent-soft);
-  border-color: var(--cermin-accent);
+  border-color: var(--xp-face-dark);
 }
 
 @media (prefers-reduced-motion: reduce) {
   [data-theme="xp"] .dashboard-chrome-topbar {
     background: var(--xp-title-mid) !important;
+  }
+
+  [data-theme="xp"] .group\/button,
+  [data-theme="xp"] button[data-slot="button"],
+  [data-theme="xp"] [data-slot="button"] {
+    background-image: none !important;
+    background-color: var(--xp-face) !important;
   }
 }
