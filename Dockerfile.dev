@@ -12,6 +12,8 @@ EXPOSE 5173
 
 ENV HOSTNAME=0.0.0.0
 ENV PORT=5173
+# Jangan biarkan corepack unduh ulang pnpm saat `pnpm install`
+ENV COREPACK_ENABLE=0
 # WSL2 / Docker Desktop: reliable file watching across bind mounts
 ENV WATCHPACK_POLLING=true
 ENV CHOKIDAR_USEPOLLING=true
