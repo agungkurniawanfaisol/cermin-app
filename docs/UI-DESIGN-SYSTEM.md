@@ -61,7 +61,7 @@ Jangan mencampur chrome dashboard (sidebar padat, tabel) ke dalam child mode.
 
 Hindari purple-glow / cream-terracotta AI clichés sebagai identitas utama; palet di atas netral-hijau tenang. Sesuaikan setelah brand final jika ada.
 
-Skin **XP** memetakan ulang token yang sama (Luna blue `#245edc`, beige `#ece9d8`, bevel/outset) lewat `[data-theme="xp"]` di `src/app/globals.css` — komponen tidak di-fork.
+Skin **XP** memakai palet **Silver** rendah-chroma (abu/silver, aksen steel `#6b7c8a`, bevel/outset) lewat `[data-theme="xp"]` di `src/app/globals.css` — tenang untuk SEN, bukan Luna biru ramai; komponen tidak di-fork.
 
 ## 6. Spasi & kontrol
 

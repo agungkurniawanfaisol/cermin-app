@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, useTransition } from "react";
 import type { TextSize, UiSkin } from "@prisma/client";
+import { Monitor } from "lucide-react";
 import { updateMyPreference } from "@/server/actions/preferences";
 import { UI_SKIN_LABELS } from "@/server/validations/preference";
 import { applyUiSkinDom } from "@/lib/ui-skin-client";
@@ -59,24 +60,50 @@ export function ThemeSwitcher({
     });
   }
 
+  if (compact) {
+    const isXp = uiSkin === "XP";
+    const label = isXp
+      ? "Aktifkan tema CERMIN"
+      : "Aktifkan tema Klasik XP";
+    return (
+      <div className={cn("theme-switcher shrink-0", className)}>
+        <button
+          type="button"
+          aria-label={label}
+          aria-pressed={isXp}
+          title={label}
+          disabled={pending}
+          onClick={() => selectSkin(isXp ? "CERMIN" : "XP")}
+          className={cn(
+            "inline-flex size-11 cursor-pointer items-center justify-center rounded-lg",
+            "text-[var(--text)] transition-colors duration-150",
+            "hover:bg-[var(--accent-soft)]",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-1",
+            "disabled:cursor-wait disabled:opacity-70",
+            isXp && "bg-[var(--accent-soft)]",
+          )}
+        >
+          <Monitor className="size-5" aria-hidden />
+        </button>
+        {error ? (
+          <p className="sr-only" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div className={cn("min-w-0", className)}>
       <div
         role="radiogroup"
-        aria-labelledby={compact ? undefined : `${groupId}-heading`}
-        aria-label={compact ? "Tema tampilan" : undefined}
-        className={cn(
-          "theme-switcher inline-flex max-w-full",
-          compact
-            ? "rounded border border-[var(--cermin-border)] bg-[var(--surface)] p-0.5 shadow-sm"
-            : "grid w-full grid-cols-2 gap-2",
-        )}
+        aria-labelledby={`${groupId}-heading`}
+        className="theme-switcher grid w-full grid-cols-2 gap-2"
       >
-        {!compact ? (
-          <span id={`${groupId}-heading`} className="sr-only">
-            Tema tampilan
-          </span>
-        ) : null}
+        <span id={`${groupId}-heading`} className="sr-only">
+          Tema tampilan
+        </span>
         {SKINS.map((skin) => {
           const selected = uiSkin === skin;
           return (
@@ -88,22 +115,12 @@ export function ThemeSwitcher({
               disabled={pending}
               onClick={() => selectSkin(skin)}
               className={cn(
-                "inline-flex min-h-11 cursor-pointer items-center justify-center px-3 text-sm font-medium transition-colors duration-150",
+                "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-1",
                 "disabled:cursor-wait disabled:opacity-70",
-                compact
-                  ? cn(
-                      "rounded px-2.5 text-xs sm:text-sm",
-                      selected
-                        ? "bg-[var(--cermin-accent)] text-white"
-                        : "bg-transparent text-[var(--text)] hover:bg-[var(--accent-soft)]",
-                    )
-                  : cn(
-                      "rounded-lg border",
-                      selected
-                        ? "border-[var(--cermin-accent)] bg-[var(--accent-soft)] text-[var(--text)]"
-                        : "border-[var(--cermin-border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--bg)]",
-                    ),
+                selected
+                  ? "border-[var(--cermin-accent)] bg-[var(--accent-soft)] text-[var(--text)]"
+                  : "border-[var(--cermin-border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--bg)]",
               )}
             >
               {UI_SKIN_LABELS[skin]}
