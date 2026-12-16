@@ -1,10 +1,12 @@
 "use server";
 
-import type { TextSize } from "@prisma/client";
+import type { TextSize, UiSkin } from "@prisma/client";
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { toActionError } from "@/lib/action-error";
 import { writeAudit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
+import { UI_SKIN_COOKIE, uiSkinToDom } from "@/lib/ui-skin";
 import { requireSession } from "@/server/policies/access";
 import {
   updatePreferenceSchema,
@@ -18,20 +20,27 @@ export type ActionResult<T> = ActionOk<T> | ActionErr;
 export type UserPreferenceView = {
   textSize: TextSize;
   audioEnabled: boolean;
+  uiSkin: UiSkin;
 };
+
+const preferenceSelect = {
+  textSize: true,
+  audioEnabled: true,
+  uiSkin: true,
+} as const;
 
 /** Ambil preferensi; buat default jika belum ada. */
 export async function getMyPreference(): Promise<UserPreferenceView> {
   const user = await requireSession();
   const existing = await prisma.userPreference.findUnique({
     where: { userId: user.id },
-    select: { textSize: true, audioEnabled: true },
+    select: preferenceSelect,
   });
   if (existing) return existing;
 
   return prisma.userPreference.create({
     data: { userId: user.id },
-    select: { textSize: true, audioEnabled: true },
+    select: preferenceSelect,
   });
 }
 
@@ -54,12 +63,21 @@ export async function updateMyPreference(
         userId: user.id,
         textSize: parsed.data.textSize,
         audioEnabled: parsed.data.audioEnabled,
+        uiSkin: parsed.data.uiSkin,
       },
       update: {
         textSize: parsed.data.textSize,
         audioEnabled: parsed.data.audioEnabled,
+        uiSkin: parsed.data.uiSkin,
       },
-      select: { textSize: true, audioEnabled: true },
+      select: preferenceSelect,
+    });
+
+    const jar = await cookies();
+    jar.set(UI_SKIN_COOKIE, uiSkinToDom(pref.uiSkin), {
+      path: "/",
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 365,
     });
 
     await writeAudit({
@@ -70,11 +88,14 @@ export async function updateMyPreference(
       metadata: {
         textSize: pref.textSize,
         audioEnabled: pref.audioEnabled,
+        uiSkin: pref.uiSkin,
       },
     });
 
+    revalidatePath("/dashboard");
     revalidatePath("/dashboard/pengaturan");
     revalidatePath("/belajar");
+    revalidatePath("/sesi");
     return { ok: true, data: pref };
   } catch (error) {
     return {
