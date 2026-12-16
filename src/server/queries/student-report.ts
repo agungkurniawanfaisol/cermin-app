@@ -12,7 +12,9 @@ export type StudentReportAnswer = {
   prompt: string;
   phase: "PRETEST" | "POSTTEST" | "QUIZ";
   selectedKey: string;
+  selectedLabel: string;
   correctKey: string;
+  correctLabel: string;
   isCorrect: boolean;
   answeredAt: Date;
 };
@@ -32,16 +34,26 @@ export type StudentReportObservation = {
   recordedByName: string;
 };
 
+export type PhaseBucket = {
+  correct: number;
+  total: number;
+  answers: StudentReportAnswer[];
+};
+
 export type StudentReportSession = {
   id: string;
   startedAt: Date;
   endedAt: Date | null;
+  /** Durasi menit (null jika sesi masih terbuka). */
+  durationMinutes: number | null;
   phase: string;
   ledByName: string;
-  pretest: { correct: number; total: number; answers: StudentReportAnswer[] };
-  quiz: { correct: number; total: number; answers: StudentReportAnswer[] };
-  posttest: { correct: number; total: number; answers: StudentReportAnswer[] };
+  pretest: PhaseBucket;
+  quiz: PhaseBucket;
+  posttest: PhaseBucket;
   domains: StudentReportDomain[];
+  domainsCompleted: number;
+  observationCount: number;
   observations: StudentReportObservation[];
 };
 
@@ -50,19 +62,43 @@ export type StudentLearningReport = {
   sessionCount: number;
   completedSessionCount: number;
   openSessionCount: number;
+  totals: {
+    pretest: { correct: number; total: number };
+    quiz: { correct: number; total: number };
+    posttest: { correct: number; total: number };
+    domainsCompleted: number;
+    domainsStarted: number;
+    observationCount: number;
+  };
   sessions: StudentReportSession[];
 };
 
 function bucketAnswers(
   answers: StudentReportAnswer[],
   phase: StudentReportAnswer["phase"],
-) {
+): PhaseBucket {
   const list = answers.filter((a) => a.phase === phase);
   return {
     correct: list.filter((a) => a.isCorrect).length,
     total: list.length,
     answers: list,
   };
+}
+
+function choiceLabel(
+  choices: Array<{ key: string; labelText: string }>,
+  key: string,
+): string {
+  const hit = choices.find((c) => c.key === key);
+  const text = hit?.labelText?.trim();
+  return text ? `${key}. ${text}` : key;
+}
+
+function durationMinutes(startedAt: Date, endedAt: Date | null): number | null {
+  if (!endedAt) return null;
+  const ms = endedAt.getTime() - startedAt.getTime();
+  if (ms < 0) return null;
+  return Math.max(1, Math.round(ms / 60_000));
 }
 
 /** Laporan sesi + asesmen + domain + catatan untuk satu murid (authz server). */
@@ -102,6 +138,10 @@ export const getStudentLearningReport = cache(
                 id: true,
                 prompt: true,
                 correctKey: true,
+                choices: {
+                  select: { key: true, labelText: true },
+                  orderBy: { key: "asc" },
+                },
               },
             },
           },
@@ -133,47 +173,73 @@ export const getStudentLearningReport = cache(
         prompt: r.question.prompt,
         phase: r.phase,
         selectedKey: r.selectedKey,
+        selectedLabel: choiceLabel(r.question.choices, r.selectedKey),
         correctKey: r.question.correctKey,
+        correctLabel: choiceLabel(r.question.choices, r.question.correctKey),
         isCorrect: r.selectedKey === r.question.correctKey,
         answeredAt: r.answeredAt,
+      }));
+
+      const domains = [...s.domainProgress]
+        .sort(
+          (a, b) =>
+            a.category.sortOrder - b.category.sortOrder ||
+            a.category.name.localeCompare(b.category.name, "id"),
+        )
+        .map((d) => ({
+          categoryId: d.category.id,
+          categoryName: d.category.name,
+          storyTitle: d.story.title,
+          completedAt: d.completedAt,
+          lastPageIndex: d.lastPageIndex,
+        }));
+
+      const observations = s.observations.map((o) => ({
+        id: o.id,
+        note: o.note,
+        recordedAt: o.recordedAt,
+        recordedByName: o.recordedBy.name,
       }));
 
       return {
         id: s.id,
         startedAt: s.startedAt,
         endedAt: s.endedAt,
+        durationMinutes: durationMinutes(s.startedAt, s.endedAt),
         phase: s.phase,
         ledByName: s.ledBy.name,
         pretest: bucketAnswers(answers, "PRETEST"),
         quiz: bucketAnswers(answers, "QUIZ"),
         posttest: bucketAnswers(answers, "POSTTEST"),
-        domains: [...s.domainProgress]
-          .sort(
-            (a, b) =>
-              a.category.sortOrder - b.category.sortOrder ||
-              a.category.name.localeCompare(b.category.name, "id"),
-          )
-          .map((d) => ({
-            categoryId: d.category.id,
-            categoryName: d.category.name,
-            storyTitle: d.story.title,
-            completedAt: d.completedAt,
-            lastPageIndex: d.lastPageIndex,
-          })),
-        observations: s.observations.map((o) => ({
-          id: o.id,
-          note: o.note,
-          recordedAt: o.recordedAt,
-          recordedByName: o.recordedBy.name,
-        })),
+        domains,
+        domainsCompleted: domains.filter((d) => d.completedAt).length,
+        observationCount: observations.length,
+        observations,
       };
     });
+
+    const sumPhase = (key: "pretest" | "quiz" | "posttest") =>
+      mapped.reduce(
+        (acc, s) => ({
+          correct: acc.correct + s[key].correct,
+          total: acc.total + s[key].total,
+        }),
+        { correct: 0, total: 0 },
+      );
 
     return {
       studentId: parsed.data.studentId,
       sessionCount: mapped.length,
       completedSessionCount: mapped.filter((s) => s.endedAt != null).length,
       openSessionCount: mapped.filter((s) => s.endedAt == null).length,
+      totals: {
+        pretest: sumPhase("pretest"),
+        quiz: sumPhase("quiz"),
+        posttest: sumPhase("posttest"),
+        domainsCompleted: mapped.reduce((n, s) => n + s.domainsCompleted, 0),
+        domainsStarted: mapped.reduce((n, s) => n + s.domains.length, 0),
+        observationCount: mapped.reduce((n, s) => n + s.observationCount, 0),
+      },
       sessions: mapped,
     };
   },
