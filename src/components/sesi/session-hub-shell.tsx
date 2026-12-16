@@ -8,6 +8,7 @@ import {
   type SessionHubPayload,
 } from "@/server/actions/sessions";
 import { exitSessionFullscreen } from "@/lib/session-fullscreen";
+import { canAdvanceSessionPhase } from "@/lib/session-phase";
 import {
   listAssessmentQuestionsForSession,
   type AssessmentQuestionForSession,
@@ -53,6 +54,9 @@ export function SessionHubShell({
   });
   const loadedKindsRef = useRef(loadedKinds);
   loadedKindsRef.current = loadedKinds;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const phaseAdvanceLockRef = useRef(false);
   const [assessProgress, setAssessProgress] = useState<{
     current: number;
     total: number;
@@ -61,6 +65,7 @@ export function SessionHubShell({
   useEffect(() => {
     setHub(hubProp);
     setPhase(hubProp.phase);
+    phaseRef.current = hubProp.phase;
   }, [hubProp]);
 
   useEffect(() => {
@@ -143,41 +148,54 @@ export function SessionHubShell({
   }, [phase]);
 
   function goPhase(next: "DOMAIN" | "QUIZ" | "POSTTEST" | "NOTES" | "DONE") {
+    const prev = phaseRef.current;
+    if (phaseAdvanceLockRef.current) return;
+    if (!canAdvanceSessionPhase(prev, next)) {
+      setError("Transisi fase tidak diizinkan");
+      return;
+    }
+
     setError(null);
-    const prev = phase;
+    phaseAdvanceLockRef.current = true;
     setPhase(next);
+    phaseRef.current = next;
     startTransition(async () => {
-      const result = await advanceSessionPhase({
-        sessionId: hub.id,
-        phase: next,
-      });
-      if (!result.ok) {
-        setPhase(prev);
-        setError(result.error);
-        return;
-      }
+      try {
+        const result = await advanceSessionPhase({
+          sessionId: hub.id,
+          phase: next,
+        });
+        if (!result.ok) {
+          setPhase(prev);
+          phaseRef.current = prev;
+          setError(result.error);
+          return;
+        }
 
-      setPhase(result.data.phase);
-      setHub((h) => ({
-        ...h,
-        phase: result.data.phase,
-        domains: result.data.domains,
-        allDomainsComplete: result.data.allDomainsComplete,
-      }));
+        setPhase(result.data.phase);
+        phaseRef.current = result.data.phase;
+        setHub((h) => ({
+          ...h,
+          phase: result.data.phase,
+          domains: result.data.domains,
+          allDomainsComplete: result.data.allDomainsComplete,
+        }));
 
-      if (next === "DONE") {
-        void exitSessionFullscreen();
-        router.push("/dashboard/sesi");
-        return;
-      }
+        if (next === "DONE") {
+          void exitSessionFullscreen();
+          router.push("/dashboard/sesi");
+          return;
+        }
 
-      // Tanpa router.refresh — state lokal + bank soal lazy.
-      if (next === "QUIZ") {
-        await ensureQuestions("QUIZ");
-        // Prefetch Posttest saat Tes agar transisi tidak hilang/stuck.
-        void ensureQuestions("POSTTEST", { quiet: true });
-      } else if (next === "POSTTEST") {
-        await ensureQuestions("POSTTEST");
+        // Server dulu, baru bank soal — hindari Posttest kosong/skip.
+        if (next === "QUIZ") {
+          await ensureQuestions("QUIZ");
+          void ensureQuestions("POSTTEST", { quiet: true });
+        } else if (next === "POSTTEST") {
+          await ensureQuestions("POSTTEST");
+        }
+      } finally {
+        phaseAdvanceLockRef.current = false;
       }
     });
   }
@@ -272,6 +290,7 @@ export function SessionHubShell({
             </p>
           ) : phase === "PRETEST" ? (
             <AssessmentPhase
+              key="PRETEST"
               sessionId={hub.id}
               kind="PRETEST"
               questions={pretestQuestions}
@@ -281,6 +300,7 @@ export function SessionHubShell({
             />
           ) : phase === "QUIZ" ? (
             <AssessmentPhase
+              key="QUIZ"
               sessionId={hub.id}
               kind="QUIZ"
               questions={quizQuestions}
@@ -290,6 +310,7 @@ export function SessionHubShell({
             />
           ) : (
             <AssessmentPhase
+              key="POSTTEST"
               sessionId={hub.id}
               kind="POSTTEST"
               questions={posttestQuestions}

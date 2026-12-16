@@ -50,6 +50,7 @@ export function AssessmentPhase({
   );
   const pendingAdvanceRef = useRef<number | null>(null);
   const completeAfterFeedbackRef = useRef(false);
+  const feedbackDoneRef = useRef(false);
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
   const onCompleteRef = useRef(onComplete);
@@ -72,12 +73,16 @@ export function AssessmentPhase({
   }, [questions.length]);
 
   const finishFeedback = useCallback(() => {
+    // Click + timeout overlay: sekali saja (hindari double onComplete → skip Posttest).
+    if (feedbackDoneRef.current) return;
+    feedbackDoneRef.current = true;
     setFeedback(null);
     const next = pendingAdvanceRef.current;
     pendingAdvanceRef.current = null;
     const shouldComplete = completeAfterFeedbackRef.current;
     completeAfterFeedbackRef.current = false;
     if (next != null) {
+      feedbackDoneRef.current = false;
       setIndex(next);
       const total = questionCountRef.current;
       if (total > 0) {
@@ -146,6 +151,7 @@ export function AssessmentPhase({
       const isLast = fromIndex >= questions.length - 1;
       pendingAdvanceRef.current = isLast ? null : fromIndex + 1;
       completeAfterFeedbackRef.current = isLast;
+      feedbackDoneRef.current = false;
       setFeedback(result.data.isCorrect ? "correct" : "incorrect");
     });
   }
