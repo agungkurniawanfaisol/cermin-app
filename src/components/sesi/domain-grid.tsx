@@ -19,11 +19,9 @@ type Props = {
 function DomainCover({
   categoryId,
   hasCover,
-  name,
 }: {
   categoryId: string;
   hasCover: boolean;
-  name: string;
 }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(!hasCover);
@@ -70,9 +68,8 @@ function DomainCover({
   if (failed || !url) {
     return (
       <div className="flex h-full items-center justify-center bg-[var(--accent-soft,#e6f2ee)]">
-        <span className="flex size-12 items-center justify-center rounded-xl bg-white text-[var(--cermin-accent,#3d7c6b)] sm:size-14">
-          <BookOpen className="size-6 sm:size-7" aria-hidden />
-          <span className="sr-only">{name}</span>
+        <span className="flex size-11 items-center justify-center rounded-xl bg-white text-[var(--cermin-accent,#3d7c6b)] sm:size-12">
+          <BookOpen className="size-5 sm:size-6" aria-hidden />
         </span>
       </div>
     );
@@ -86,6 +83,16 @@ function DomainCover({
       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
     />
   );
+}
+
+function domainSubtitle(
+  d: SessionDomainCard,
+  pendingId: string | null,
+): string {
+  if (d.locked) return "Terkunci";
+  if (d.completed) return "Selesai";
+  if (pendingId === d.categoryId) return "Membuka…";
+  return d.storyTitle;
 }
 
 export function DomainGrid({
@@ -129,26 +136,28 @@ export function DomainGrid({
   }
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col gap-3 px-3 py-3 sm:gap-4 sm:px-6 sm:py-4 md:px-8 lg:px-10">
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-3 overflow-y-auto px-3 py-3 sm:gap-4 sm:px-6 sm:py-4 md:px-8 lg:px-10">
       <p className="sr-only">
         Selesaikan domain berurutan. Domain berikutnya terbuka setelah yang
         sebelumnya selesai.
       </p>
 
       <ul
-        className="grid min-h-0 flex-1 auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4"
         aria-label="Daftar domain"
       >
         {domains.map((d) => {
           const isDisabled = pending || d.locked;
+          const subtitle = domainSubtitle(d, pendingId);
           return (
-            <li key={d.categoryId} className="min-h-0">
+            <li key={d.categoryId}>
               <button
                 type="button"
                 disabled={isDisabled}
                 onClick={() => openDomain(d.categoryId)}
+                aria-label={`${d.name}. ${subtitle}`}
                 aria-disabled={d.locked || undefined}
-                className={`group flex h-full min-h-[9rem] w-full flex-col overflow-hidden rounded-2xl border text-left transition-[border-color,box-shadow,transform] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100 sm:min-h-[11rem] ${
+                className={`group flex w-full flex-col overflow-hidden rounded-2xl border text-left transition-[border-color,box-shadow,transform] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100 ${
                   d.locked
                     ? "cursor-not-allowed border-[var(--cermin-border,#d9e2ec)] bg-[var(--bg,#f7f4ef)] opacity-60"
                     : d.completed
@@ -156,36 +165,27 @@ export function DomainGrid({
                       : "border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] hover:border-[var(--cermin-accent,#3d7c6b)]"
                 }`}
               >
-                <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-[var(--accent-soft,#e6f2ee)]">
+                <div className="relative h-24 w-full shrink-0 overflow-hidden bg-[var(--accent-soft,#e6f2ee)] sm:h-28 md:h-32">
                   <DomainCover
                     categoryId={d.categoryId}
                     hasCover={d.hasCover}
-                    name={d.name}
                   />
-                  {d.locked ? (
-                    <span className="absolute inset-x-0 bottom-0 bg-[color-mix(in_srgb,var(--text,#1f2933)_55%,transparent)] px-2 py-1 text-center text-[0.65rem] font-medium text-white sm:text-xs">
-                      Terkunci
-                    </span>
-                  ) : d.completed ? (
-                    <span className="absolute inset-x-0 bottom-0 bg-[color-mix(in_srgb,var(--success,#2f6f4e)_75%,transparent)] px-2 py-1 text-center text-[0.65rem] font-medium text-white sm:text-xs">
-                      Selesai
-                    </span>
-                  ) : null}
                 </div>
-                <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-0.5 px-2 py-2.5 text-center sm:px-3 sm:py-3">
-                  <span className="line-clamp-2 text-sm font-semibold text-[var(--text,#1f2933)] sm:text-base">
+                <div className="flex shrink-0 flex-col gap-1 px-2.5 py-3 text-center sm:px-3 sm:py-3.5">
+                  <span className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text,#1f2933)] sm:text-base">
                     {d.name}
                   </span>
-                  {d.locked || d.completed ? null : pendingId ===
-                    d.categoryId ? (
-                    <span className="text-xs text-[var(--cermin-muted,#5c6b73)]">
-                      Membuka…
-                    </span>
-                  ) : (
-                    <span className="line-clamp-1 text-xs text-[var(--cermin-muted,#5c6b73)]">
-                      {d.storyTitle}
-                    </span>
-                  )}
+                  <span
+                    className={`line-clamp-2 text-xs leading-snug sm:text-sm ${
+                      d.completed
+                        ? "font-medium text-[var(--success,#2f6f4e)]"
+                        : d.locked
+                          ? "text-[var(--cermin-muted,#5c6b73)]"
+                          : "text-[var(--cermin-muted,#5c6b73)]"
+                    }`}
+                  >
+                    {subtitle}
+                  </span>
                 </div>
               </button>
             </li>
