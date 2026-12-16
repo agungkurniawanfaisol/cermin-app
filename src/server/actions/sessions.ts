@@ -820,11 +820,25 @@ export async function saveSessionCursor(
     const storyId =
       parsed.data.storyId === undefined ? session.storyId : parsed.data.storyId;
 
+    let pageIndex = parsed.data.pageIndex;
+    if (storyId) {
+      const pageCount = await prisma.storyPage.count({
+        where: { storyId },
+      });
+      if (pageCount > 0) {
+        pageIndex = Math.max(0, Math.min(pageCount - 1, pageIndex));
+      } else {
+        pageIndex = 0;
+      }
+    } else {
+      pageIndex = Math.max(0, pageIndex);
+    }
+
     await prisma.$transaction(async (tx) => {
       await tx.learningSession.update({
         where: { id: session.id },
         data: {
-          currentPageIndex: parsed.data.pageIndex,
+          currentPageIndex: pageIndex,
           currentCategoryId: categoryId,
           storyId,
         },
@@ -842,17 +856,17 @@ export async function saveSessionCursor(
             sessionId: session.id,
             categoryId,
             storyId,
-            lastPageIndex: parsed.data.pageIndex,
+            lastPageIndex: pageIndex,
           },
           update: {
             storyId,
-            lastPageIndex: parsed.data.pageIndex,
+            lastPageIndex: pageIndex,
           },
         });
       }
     });
 
-    return { ok: true, data: { pageIndex: parsed.data.pageIndex } };
+    return { ok: true, data: { pageIndex } };
   } catch (error) {
     return {
       ok: false,
@@ -941,7 +955,23 @@ export async function enterDomain(
     const existing = session.domainProgress.find(
       (p) => p.categoryId === target.categoryId,
     );
-    const pageIndex = existing?.lastPageIndex ?? 0;
+    const pageCount = await prisma.storyPage.count({
+      where: { storyId: target.storyId },
+    });
+    const rawIndex = existing?.lastPageIndex ?? 0;
+    let pageIndex =
+      pageCount > 0
+        ? Math.max(0, Math.min(pageCount - 1, rawIndex))
+        : 0;
+    // Domain belum selesai tapi cursor sudah di halaman terakhir → biasanya
+    // racun dari domain sebelumnya (stale reader). Mulai ulang dari halaman 1.
+    if (
+      !existing?.completedAt &&
+      pageCount > 1 &&
+      pageIndex >= pageCount - 1
+    ) {
+      pageIndex = 0;
+    }
 
     await prisma.$transaction(async (tx) => {
       await tx.learningSession.update({
@@ -967,11 +997,12 @@ export async function enterDomain(
         },
         update: {
           storyId: target.storyId,
+          lastPageIndex: pageIndex,
         },
       });
     });
 
-    // Skip revalidatePath jalankan — navigasi langsung ke /belajar.
+    revalidatePath(`/belajar/${session.id}`);
     return { ok: true, data: { storyId: target.storyId, pageIndex } };
   } catch (error) {
     return {

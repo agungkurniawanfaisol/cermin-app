@@ -42,7 +42,13 @@ async function BelajarSessionContent({
 
   const hubMode = fromHub || session.phase === "DOMAIN";
 
-  return <SessionReader session={session} hubMode={hubMode} />;
+  return (
+    <SessionReader
+      key={`${session.currentCategoryId ?? "none"}-${session.story.id}`}
+      session={session}
+      hubMode={hubMode}
+    />
+  );
 }
 
 export default function BelajarSessionPage({

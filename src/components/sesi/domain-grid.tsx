@@ -105,11 +105,6 @@ export function DomainGrid({
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const belajarHref = `/belajar/${sessionId}?from=hub`;
-
-  useEffect(() => {
-    router.prefetch(belajarHref);
-  }, [router, belajarHref]);
 
   function openDomain(categoryId: string) {
     setError(null);
@@ -121,6 +116,9 @@ export function DomainGrid({
         setError(result.error);
         return;
       }
+      const belajarHref = `/belajar/${sessionId}?from=hub&domain=${categoryId}`;
+      router.prefetch(belajarHref);
+      router.refresh();
       router.push(belajarHref);
     });
   }

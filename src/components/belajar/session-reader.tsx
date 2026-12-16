@@ -139,6 +139,8 @@ export function SessionReader({
   const adultRef = useRef<HTMLElement>(null);
   const cursorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Jangan autosave sampai murid benar-benar pindah halaman (cegah racun cursor domain). */
+  const cursorDirtyRef = useRef(false);
   const flippingRef = useRef(false);
   const [flipDir, setFlipDir] = useState<FlipDir | null>(null);
   const [dragRotate, setDragRotate] = useState(0);
@@ -159,6 +161,22 @@ export function SessionReader({
     pageIndexRef.current = pageIndex;
   }, [pageIndex]);
 
+  // Sinkron cursor saat ganti domain/cerita (URL belajar sama antar domain).
+  useEffect(() => {
+    const next = Math.max(
+      0,
+      Math.min(pages.length - 1, session.currentPageIndex ?? 0),
+    );
+    cursorDirtyRef.current = false;
+    setPageIndex(next);
+    pageIndexRef.current = next;
+  }, [
+    session.story.id,
+    session.currentCategoryId,
+    session.currentPageIndex,
+    pages.length,
+  ]);
+
   useEffect(() => {
     return () => {
       if (cursorTimerRef.current) clearTimeout(cursorTimerRef.current);
@@ -167,7 +185,7 @@ export function SessionReader({
   }, []);
 
   useEffect(() => {
-    if (!hubMode || ended) return;
+    if (!hubMode || ended || pending || !cursorDirtyRef.current) return;
     if (cursorTimerRef.current) clearTimeout(cursorTimerRef.current);
     cursorTimerRef.current = setTimeout(() => {
       void saveSessionCursor({
@@ -183,6 +201,7 @@ export function SessionReader({
   }, [
     hubMode,
     ended,
+    pending,
     pageIndex,
     session.id,
     session.currentCategoryId,
@@ -193,6 +212,7 @@ export function SessionReader({
   const goToPage = useCallback(
     (index: number) => {
       const next = Math.max(0, Math.min(total - 1, index));
+      cursorDirtyRef.current = true;
       setPageIndex(next);
       if (!hubMode) {
         const behavior = prefersReducedMotion() ? "auto" : "smooth";
@@ -311,6 +331,10 @@ export function SessionReader({
   function onFinishStory() {
     if (hubMode && !ended) {
       setError(null);
+      if (cursorTimerRef.current) {
+        clearTimeout(cursorTimerRef.current);
+        cursorTimerRef.current = null;
+      }
       startTransition(async () => {
         const categoryId =
           session.currentCategoryId ?? session.story.categoryId;
@@ -343,6 +367,10 @@ export function SessionReader({
 
   function onBackToHub() {
     setError(null);
+    if (cursorTimerRef.current) {
+      clearTimeout(cursorTimerRef.current);
+      cursorTimerRef.current = null;
+    }
     startTransition(async () => {
       await saveSessionCursor({
         sessionId: session.id,
