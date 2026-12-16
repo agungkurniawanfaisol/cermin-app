@@ -27,6 +27,7 @@ import { ChangeStoryDialog } from "./change-story-dialog";
 import { EvaluationPanel } from "./evaluation-panel";
 import { ObservationPanel } from "./observation-panel";
 import { playUiSound } from "@/lib/ui-sounds";
+import { ThemeApply } from "@/components/theme/theme-apply";
 import { PageAudioDock, PageImage } from "./page-media";
 
 const TEXT_SIZE_CLASS: Record<
@@ -88,7 +89,7 @@ function StoryPageSlide({
         ))}
         {!hasLeftImage ? (
           <p
-            className="max-w-xs text-center text-xs text-[var(--belajar-quiet,#5c6b73)] sm:text-sm md:text-base"
+            className="max-w-xs text-center text-xs text-[var(--belajar-quiet)] sm:text-sm md:text-base"
             role="status"
           >
             Belum ada foto untuk halaman ini.
@@ -99,7 +100,7 @@ function StoryPageSlide({
       {/* Kanan: teks saja */}
       <div className="belajar-page-card flex h-full min-h-0 flex-col items-center justify-center overflow-y-auto p-3 sm:p-4 md:p-5">
         <p
-          className={`belajar-body-text whitespace-pre-wrap text-center text-[var(--belajar-ink,#1f2933)] ${bodyClass}`}
+          className={`belajar-body-text whitespace-pre-wrap text-center text-[var(--belajar-ink)] ${bodyClass}`}
         >
           {page.bodyText?.trim()
             ? page.bodyText
@@ -369,12 +370,12 @@ export function SessionReader({
   if (total === 0) {
     return (
       <main className="mx-auto flex min-h-dvh w-full flex-col px-4 py-8 sm:px-6">
-        <p className="text-lg text-[var(--belajar-quiet,#5c6b73)]">
+        <p className="text-lg text-[var(--belajar-quiet)]">
           Cerita ini belum punya halaman.
         </p>
         <Link
           href="/dashboard/sesi"
-          className="mt-6 text-[var(--belajar-accent,#3d7c6b)] underline underline-offset-2"
+          className="mt-6 text-[var(--belajar-accent)] underline underline-offset-2"
         >
           Kembali ke Sesi
         </Link>
@@ -399,7 +400,7 @@ export function SessionReader({
         : "belajar-book-leaf";
 
   const navIconBtn =
-    "inline-flex size-11 shrink-0 items-center justify-center rounded-xl border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] disabled:opacity-40";
+    "inline-flex size-11 shrink-0 items-center justify-center rounded-xl border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus)] disabled:opacity-40";
 
   return (
     <main
@@ -410,6 +411,7 @@ export function SessionReader({
           : "belajar-viewport-container w-full"
       }
     >
+      <ThemeApply uiSkin={session.preference.uiSkin} />
       <section
         ref={storyRef}
         aria-label="Layar cerita"
@@ -423,22 +425,22 @@ export function SessionReader({
                 onClick={onBackToHub}
                 disabled={pending}
                 aria-label="Kembali ke hub"
-                className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] text-[var(--belajar-accent,#3d7c6b)] hover:bg-[var(--belajar-accent-soft,#e6f2ee)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] disabled:opacity-50"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-[var(--belajar-line)] bg-[var(--belajar-page)] text-[var(--belajar-accent)] hover:bg-[var(--belajar-accent-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus)] disabled:opacity-50"
               >
                 <ArrowLeft className="size-5" aria-hidden />
               </button>
             ) : null}
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[11px] font-medium text-[var(--belajar-quiet,#5c6b73)] sm:text-xs">
+              <p className="truncate text-[11px] font-medium text-[var(--belajar-quiet)] sm:text-xs">
                 {session.story.categoryName}
               </p>
-              <h1 className="truncate text-sm font-semibold text-[var(--belajar-ink,#1f2933)] sm:text-base md:text-xl">
+              <h1 className="truncate text-sm font-semibold text-[var(--belajar-ink)] sm:text-base md:text-xl">
                 {session.story.title}
               </h1>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <p
-                className="shrink-0 rounded-full bg-[var(--belajar-accent-soft,#e6f2ee)] px-2.5 py-0.5 text-xs font-semibold text-[var(--belajar-accent,#3d7c6b)] sm:text-sm"
+                className="shrink-0 rounded-full bg-[var(--belajar-accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--belajar-accent)] sm:text-sm"
                 aria-live="polite"
               >
                 <span className="sr-only">
@@ -449,7 +451,7 @@ export function SessionReader({
                 </span>
               </p>
               <p
-                className="max-w-[120px] truncate rounded-lg border border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] px-2.5 py-1.5 text-xs font-semibold text-[var(--belajar-ink,#1f2933)] sm:max-w-[180px] sm:px-3 sm:text-sm"
+                className="max-w-[120px] truncate rounded-lg border border-[var(--belajar-line)] bg-[var(--belajar-page)] px-2.5 py-1.5 text-xs font-semibold text-[var(--belajar-ink)] sm:max-w-[180px] sm:px-3 sm:text-sm"
                 title="Ganti murid: keluar sesi dulu, lalu mulai lagi"
               >
                 <span className="sr-only">Murid: </span>
@@ -509,7 +511,7 @@ export function SessionReader({
               onClick={goPrev}
               disabled={pageIndex === 0 || Boolean(flipDir)}
               aria-label="Sebelumnya"
-              className={`${navIconBtn} border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] text-[var(--belajar-ink,#1f2933)] hover:bg-[var(--belajar-accent-soft,#e6f2ee)]`}
+              className={`${navIconBtn} border-[var(--belajar-line)] bg-[var(--belajar-page)] text-[var(--belajar-ink)] hover:bg-[var(--belajar-accent-soft)]`}
             >
               <ChevronLeft className="size-5 shrink-0" aria-hidden />
             </button>
@@ -527,7 +529,7 @@ export function SessionReader({
                 <button
                   type="button"
                   onClick={onFinishStory}
-                  className="inline-flex size-11 items-center justify-center rounded-xl bg-[var(--belajar-accent-soft,#e6f2ee)] text-[var(--belajar-accent,#3d7c6b)] hover:bg-[#d8ece4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)]"
+                  className="inline-flex size-11 items-center justify-center rounded-xl bg-[var(--belajar-accent-soft)] text-[var(--belajar-accent)] hover:bg-[#d8ece4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--belajar-focus)]"
                   aria-label="Selesai membaca, ke catatan sesi di bawah"
                 >
                   <ChevronDown className="size-5 shrink-0" aria-hidden />
@@ -540,7 +542,7 @@ export function SessionReader({
                 type="button"
                 onClick={onFinishStory}
                 disabled={pending}
-                className="inline-flex min-h-11 max-w-[9.5rem] shrink-0 items-center justify-center rounded-xl border border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent,#3d7c6b)] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#34695b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] disabled:opacity-50 sm:max-w-none sm:px-3 sm:text-sm"
+                className="inline-flex min-h-11 max-w-[9.5rem] shrink-0 items-center justify-center rounded-xl border border-[var(--belajar-accent)] bg-[var(--belajar-accent)] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#34695b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus)] disabled:opacity-50 sm:max-w-none sm:px-3 sm:text-sm"
               >
                 {hubMode
                   ? pending
@@ -554,7 +556,7 @@ export function SessionReader({
                 onClick={goNext}
                 disabled={Boolean(flipDir)}
                 aria-label="Berikutnya"
-                className={`${navIconBtn} border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent,#3d7c6b)] text-white hover:bg-[#34695b]`}
+                className={`${navIconBtn} border-[var(--belajar-accent)] bg-[var(--belajar-accent)] text-white hover:bg-[#34695b]`}
               >
                 <ChevronRight className="size-5 shrink-0" aria-hidden />
               </button>
@@ -574,7 +576,7 @@ export function SessionReader({
               <button
                 type="button"
                 onClick={scrollToStory}
-                className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] px-3 py-1.5 text-xs font-semibold text-[var(--belajar-quiet,#5c6b73)] hover:bg-[var(--belajar-accent-soft,#e6f2ee)] hover:text-[var(--belajar-accent,#3d7c6b)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] sm:min-h-10 sm:text-sm"
+                className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--belajar-line)] bg-[var(--belajar-page)] px-3 py-1.5 text-xs font-semibold text-[var(--belajar-quiet)] hover:bg-[var(--belajar-accent-soft)] hover:text-[var(--belajar-accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--belajar-focus)] sm:min-h-10 sm:text-sm"
               >
                 <span aria-hidden>↑</span>
                 <span>Kembali ke cerita</span>
@@ -586,24 +588,24 @@ export function SessionReader({
                 className="belajar-page-card p-5 text-center sm:p-6"
                 role="status"
               >
-                <p className="text-xl font-semibold text-[var(--belajar-ink,#1f2933)] sm:text-2xl">
+                <p className="text-xl font-semibold text-[var(--belajar-ink)] sm:text-2xl">
                   Cerita selesai. Terima kasih sudah membaca bersama.
                 </p>
-                <p className="mt-2 text-base text-[var(--belajar-quiet,#5c6b73)]">
+                <p className="mt-2 text-base text-[var(--belajar-quiet)]">
                   Orang dewasa dapat mencatat observasi atau evaluasi di bawah,
                   lalu mengakhiri sesi.
                 </p>
               </div>
             ) : null}
 
-            <p className="text-sm font-semibold tracking-wide text-[var(--belajar-quiet,#5c6b73)] uppercase">
+            <p className="text-sm font-semibold tracking-wide text-[var(--belajar-quiet)] uppercase">
               Untuk orang dewasa
             </p>
 
             <div className="flex flex-col gap-3 text-base sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
               <Link
                 href="/dashboard/sesi"
-                className="inline-flex min-h-11 items-center text-[var(--belajar-quiet,#5c6b73)] underline underline-offset-2 hover:text-[var(--belajar-accent,#3d7c6b)]"
+                className="inline-flex min-h-11 items-center text-[var(--belajar-quiet)] underline underline-offset-2 hover:text-[var(--belajar-accent)]"
               >
                 Kembali ke dasbor
               </Link>
@@ -620,7 +622,7 @@ export function SessionReader({
                     type="button"
                     onClick={onEndSession}
                     disabled={pending}
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] px-4 font-semibold text-[var(--belajar-quiet,#5c6b73)] hover:bg-[var(--belajar-accent-soft,#e6f2ee)] disabled:opacity-50 sm:w-auto"
+                    className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-[var(--belajar-line)] bg-[var(--belajar-page)] px-4 font-semibold text-[var(--belajar-quiet)] hover:bg-[var(--belajar-accent-soft)] disabled:opacity-50 sm:w-auto"
                   >
                     {pending ? "Mengakhiri…" : "Akhiri sesi"}
                   </button>

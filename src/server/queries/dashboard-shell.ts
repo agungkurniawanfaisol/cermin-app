@@ -1,6 +1,8 @@
 import { cache } from "react";
+import type { TextSize, UiSkin } from "@prisma/client";
 import { requireSession } from "@/server/policies/access";
 import type { DashboardNavItem } from "@/components/dashboard/dashboard-nav";
+import { prisma } from "@/lib/db";
 import {
   getBrandingPublic,
   type BrandingPublic,
@@ -12,6 +14,12 @@ export type DashboardShellUser = {
   role: string;
   /** Client fetches `/api/avatar/me` — jangan query Prisma di tiap navigasi. */
   hasImage: boolean;
+};
+
+export type DashboardShellPreference = {
+  textSize: TextSize;
+  audioEnabled: boolean;
+  uiSkin: UiSkin;
 };
 
 /** Pure nav for role — TERAPIS = Sesi + Bantuan + Pengaturan (sandi/font/PWA). */
@@ -43,11 +51,23 @@ export const getDashboardShellData = cache(async (): Promise<{
   user: DashboardShellUser;
   navItems: DashboardNavItem[];
   branding: BrandingPublic;
+  preference: DashboardShellPreference;
 }> => {
   const [user, branding] = await Promise.all([
     requireSession(),
     getBrandingPublic(),
   ]);
+
+  const existing = await prisma.userPreference.findUnique({
+    where: { userId: user.id },
+    select: { textSize: true, audioEnabled: true, uiSkin: true },
+  });
+  const preference =
+    existing ??
+    (await prisma.userPreference.create({
+      data: { userId: user.id },
+      select: { textSize: true, audioEnabled: true, uiSkin: true },
+    }));
 
   const navItems = navItemsForRole(user.role);
 
@@ -61,5 +81,6 @@ export const getDashboardShellData = cache(async (): Promise<{
     },
     navItems,
     branding,
+    preference,
   };
 });

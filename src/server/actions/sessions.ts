@@ -1203,10 +1203,11 @@ export type SessionForReader = {
     recordedAt: Date;
     recordedBy: { id: string; name: string };
   }>;
-  /** Preferensi pemandu sesi (ukuran teks + sakelar audio). */
+  /** Preferensi pemandu sesi (ukuran teks + sakelar audio + skin). */
   preference: {
     textSize: "SM" | "MD" | "LG" | "XL";
     audioEnabled: boolean;
+    uiSkin: "CERMIN" | "XP";
   };
 };
 
@@ -1274,7 +1275,7 @@ export async function getSessionForReader(
     }),
     prisma.userPreference.findUnique({
       where: { userId: user.id },
-      select: { textSize: true, audioEnabled: true },
+      select: { textSize: true, audioEnabled: true, uiSkin: true },
     }),
   ]);
 
@@ -1287,6 +1288,7 @@ export async function getSessionForReader(
   const preference = preferenceRow ?? {
     textSize: "MD" as const,
     audioEnabled: true,
+    uiSkin: "CERMIN" as const,
   };
 
   const studentId = session.student.id;

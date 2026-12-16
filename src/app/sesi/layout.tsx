@@ -9,7 +9,7 @@ export default function SesiFullscreenLayout({
   children: ReactNode;
 }) {
   return (
-    <div className="relative min-h-dvh landscape:h-dvh landscape:max-h-dvh landscape:overflow-hidden overflow-x-hidden bg-[var(--bg,#f7f4ef)] text-[var(--text,#1f2933)]">
+    <div className="relative min-h-dvh landscape:h-dvh landscape:max-h-dvh landscape:overflow-hidden overflow-x-hidden bg-[var(--bg)] text-[var(--text)]">
       <SessionEnterFullscreen />
       <CalmSenseBackdrop variant="sesi" />
       <div className="relative z-10 landscape:h-full">{children}</div>

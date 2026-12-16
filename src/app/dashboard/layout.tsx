@@ -49,6 +49,7 @@ async function DashboardHeader() {
       user={data.user}
       navItems={data.navItems}
       branding={data.branding}
+      preference={data.preference}
     />
   );
 }
@@ -59,7 +60,7 @@ async function DashboardHeader() {
  */
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-dvh max-h-dvh overflow-hidden bg-[var(--bg,#f7f4ef)]">
+    <div className="flex h-dvh max-h-dvh overflow-hidden bg-[var(--bg)]">
       <Suspense fallback={<DashboardSidebarFallback />}>
         <DashboardAside />
       </Suspense>

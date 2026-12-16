@@ -21,7 +21,9 @@ import {
   subscribeSidebarCollapsed,
 } from "@/components/dashboard/sidebar-collapsed";
 import { BrandMark } from "@/components/brand/brand-mark";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import type { BrandingPublic } from "@/lib/branding-public";
+import type { DashboardShellPreference } from "@/server/queries/dashboard-shell";
 
 const ROLE_LABEL: Record<string, string> = {
   ADMIN: "Admin",
@@ -33,9 +35,15 @@ type Props = {
   user: { name: string; email: string; role: string; hasImage: boolean };
   navItems: DashboardNavItem[];
   branding: BrandingPublic;
+  preference: DashboardShellPreference;
 };
 
-export function DashboardTopBar({ user, navItems, branding }: Props) {
+export function DashboardTopBar({
+  user,
+  navItems,
+  branding,
+  preference,
+}: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const collapsed = useSyncExternalStore(
     subscribeSidebarCollapsed,
@@ -65,11 +73,11 @@ export function DashboardTopBar({ user, navItems, branding }: Props) {
 
   return (
     <>
-      <header className="dashboard-chrome-topbar z-30 shrink-0 border-b border-[var(--cermin-border,#d9e2ec)] bg-white">
+      <header className="dashboard-chrome-topbar z-30 shrink-0 border-b border-[var(--cermin-border)] bg-white">
         <div className="flex min-h-14 w-full items-center gap-2 px-4 py-2 sm:gap-3 sm:px-5 md:px-6 lg:px-8">
           <button
             type="button"
-            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text,#1f2933)] transition-colors duration-200 hover:bg-[var(--accent-soft,#e6f2ee)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2 lg:hidden"
+            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text)] transition-colors duration-200 hover:bg-[var(--accent-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2 lg:hidden"
             aria-expanded={menuOpen}
             aria-controls={panelId}
             aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
@@ -86,7 +94,7 @@ export function DashboardTopBar({ user, navItems, branding }: Props) {
             <button
               type="button"
               onClick={() => setSidebarCollapsed(false)}
-              className="hidden size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--cermin-muted,#5c6b73)] transition-colors duration-200 hover:bg-[var(--accent-soft,#e6f2ee)] hover:text-[var(--cermin-accent,#3d7c6b)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2 lg:inline-flex"
+              className="hidden size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--cermin-muted)] transition-colors duration-200 hover:bg-[var(--accent-soft)] hover:text-[var(--cermin-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2 lg:inline-flex"
               aria-label="Bentangkan sidebar"
               title="Bentangkan sidebar"
             >
@@ -97,7 +105,7 @@ export function DashboardTopBar({ user, navItems, branding }: Props) {
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <Link
               href="/dashboard"
-              className="w-fit cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2 lg:hidden"
+              className="w-fit cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2 lg:hidden"
               aria-label="CERMIN"
             >
               <BrandMark
@@ -110,7 +118,8 @@ export function DashboardTopBar({ user, navItems, branding }: Props) {
             <DashboardBreadcrumbs className="min-w-0" />
           </div>
 
-          <div className="ml-auto shrink-0">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
+            <ThemeSwitcher preference={preference} compact />
             <UserAccountMenu
               name={user.name}
               email={user.email}
@@ -120,7 +129,7 @@ export function DashboardTopBar({ user, navItems, branding }: Props) {
           </div>
         </div>
         <div
-          className="h-0.5 w-full bg-gradient-to-r from-[var(--cermin-accent,#3d7c6b)]/35 via-[var(--accent-soft,#e6f2ee)] to-transparent"
+          className="h-0.5 w-full bg-gradient-to-r from-[var(--cermin-accent)]/35 via-[var(--accent-soft)] to-transparent"
           aria-hidden
         />
       </header>
@@ -129,7 +138,7 @@ export function DashboardTopBar({ user, navItems, branding }: Props) {
         <div className="fixed inset-0 z-40 lg:hidden" role="presentation">
           <button
             type="button"
-            className="absolute inset-0 cursor-pointer bg-[var(--text,#1f2933)]/30"
+            className="absolute inset-0 cursor-pointer bg-[var(--text)]/30"
             aria-label="Tutup menu"
             onClick={closeMenu}
           />
@@ -140,7 +149,7 @@ export function DashboardTopBar({ user, navItems, branding }: Props) {
             aria-label="Menu navigasi"
             className="absolute inset-y-0 left-0 flex w-[min(18rem,88vw)] flex-col bg-white shadow-lg"
           >
-            <div className="flex h-14 items-center justify-between border-b border-[var(--cermin-border,#d9e2ec)] px-4">
+            <div className="flex h-14 items-center justify-between border-b border-[var(--cermin-border)] px-4">
               <BrandMark
                 hasLogo={branding.hasLogo}
                 logoVersion={branding.logoVersion}
@@ -149,7 +158,7 @@ export function DashboardTopBar({ user, navItems, branding }: Props) {
               />
               <button
                 type="button"
-                className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg hover:bg-[var(--accent-soft,#e6f2ee)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)]"
+                className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg hover:bg-[var(--accent-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
                 aria-label="Tutup menu"
                 onClick={closeMenu}
               >
@@ -163,8 +172,8 @@ export function DashboardTopBar({ user, navItems, branding }: Props) {
                 onNavigate={closeMenu}
               />
             </div>
-            <div className="space-y-2 border-t border-[var(--cermin-border,#d9e2ec)] p-3">
-              <p className="truncate px-1 text-xs text-[var(--cermin-muted,#5c6b73)]">
+            <div className="space-y-2 border-t border-[var(--cermin-border)] p-3">
+              <p className="truncate px-1 text-xs text-[var(--cermin-muted)]">
                 {user.email}
               </p>
               <LogoutButton fullWidth />
@@ -178,16 +187,16 @@ export function DashboardTopBar({ user, navItems, branding }: Props) {
 
 export function DashboardTopBarFallback() {
   return (
-    <header className="z-30 shrink-0 border-b border-[var(--cermin-border,#d9e2ec)] bg-white">
+    <header className="z-30 shrink-0 border-b border-[var(--cermin-border)] bg-white">
       <div className="flex min-h-14 w-full items-center gap-3 px-4 py-2 sm:px-5 md:px-6 lg:px-8">
-        <span className="text-xs font-semibold tracking-wide text-[var(--cermin-accent,#3d7c6b)] uppercase">
+        <span className="text-xs font-semibold tracking-wide text-[var(--cermin-accent)] uppercase">
           CERMIN
         </span>
-        <span className="h-4 w-32 animate-pulse rounded bg-[var(--bg,#f7f4ef)] motion-reduce:animate-none" />
-        <span className="ml-auto size-9 animate-pulse rounded-full bg-[var(--bg,#f7f4ef)] motion-reduce:animate-none" />
+        <span className="h-4 w-32 animate-pulse rounded bg-[var(--bg)] motion-reduce:animate-none" />
+        <span className="ml-auto size-9 animate-pulse rounded-full bg-[var(--bg)] motion-reduce:animate-none" />
       </div>
       <div
-        className="h-0.5 w-full bg-gradient-to-r from-[var(--cermin-accent,#3d7c6b)]/35 via-[var(--accent-soft,#e6f2ee)] to-transparent"
+        className="h-0.5 w-full bg-gradient-to-r from-[var(--cermin-accent)]/35 via-[var(--accent-soft)] to-transparent"
         aria-hidden
       />
     </header>

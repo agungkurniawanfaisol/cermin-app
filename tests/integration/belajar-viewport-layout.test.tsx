@@ -80,6 +80,7 @@ describe("Belajar fullscreen book layout", () => {
     preference: {
       textSize: "MD",
       audioEnabled: true,
+      uiSkin: "CERMIN",
     },
     observations: [],
     pages: [

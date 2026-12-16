@@ -44,7 +44,7 @@ export function DashboardSidebar({ navItems, role, branding }: Props) {
   return (
     <aside
       className={cn(
-        "dashboard-chrome-sidebar hidden h-full shrink-0 flex-col border-r border-[var(--cermin-border,#d9e2ec)] bg-white transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex",
+        "dashboard-chrome-sidebar hidden h-full shrink-0 flex-col border-r border-[var(--cermin-border)] bg-white transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex",
         collapsed ? "w-[4.5rem]" : "w-60",
       )}
       aria-label="Menu utama"
@@ -58,7 +58,7 @@ export function DashboardSidebar({ navItems, role, branding }: Props) {
       >
         <Link
           href="/dashboard"
-          className="min-w-0 cursor-pointer rounded-lg px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2"
+          className="min-w-0 cursor-pointer rounded-lg px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2"
           title="CERMIN"
           aria-label="CERMIN"
         >
@@ -74,7 +74,7 @@ export function DashboardSidebar({ navItems, role, branding }: Props) {
           <button
             type="button"
             onClick={toggleCollapsed}
-            className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-[var(--cermin-muted,#5c6b73)] transition-colors duration-200 hover:bg-[var(--accent-soft,#e6f2ee)] hover:text-[var(--cermin-accent,#3d7c6b)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2"
+            className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-[var(--cermin-muted)] transition-colors duration-200 hover:bg-[var(--accent-soft)] hover:text-[var(--cermin-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2"
             aria-label="Ciutkan sidebar"
             title="Ciutkan sidebar"
           >
@@ -98,12 +98,12 @@ export function DashboardSidebar({ navItems, role, branding }: Props) {
 
       <div
         className={cn(
-          "space-y-2 border-t border-[var(--cermin-border,#d9e2ec)]",
+          "space-y-2 border-t border-[var(--cermin-border)]",
           collapsed ? "flex flex-col items-center gap-1 p-2" : "p-3",
         )}
       >
         {!collapsed ? (
-          <p className="truncate px-1 text-xs text-[var(--cermin-muted,#5c6b73)]">
+          <p className="truncate px-1 text-xs text-[var(--cermin-muted)]">
             {roleLabel}
           </p>
         ) : null}
@@ -112,7 +112,7 @@ export function DashboardSidebar({ navItems, role, branding }: Props) {
           <button
             type="button"
             onClick={toggleCollapsed}
-            className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-[var(--cermin-muted,#5c6b73)] transition-colors duration-200 hover:bg-[var(--accent-soft,#e6f2ee)] hover:text-[var(--cermin-accent,#3d7c6b)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2"
+            className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-[var(--cermin-muted)] transition-colors duration-200 hover:bg-[var(--accent-soft)] hover:text-[var(--cermin-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2"
             aria-label="Bentangkan sidebar"
             title="Bentangkan sidebar"
           >
@@ -127,11 +127,11 @@ export function DashboardSidebar({ navItems, role, branding }: Props) {
 export function DashboardSidebarFallback() {
   return (
     <aside
-      className="hidden h-full w-60 shrink-0 flex-col border-r border-[var(--cermin-border,#d9e2ec)] bg-white lg:flex"
+      className="hidden h-full w-60 shrink-0 flex-col border-r border-[var(--cermin-border)] bg-white lg:flex"
       aria-hidden
     >
       <div className="flex h-14 items-center px-3">
-        <span className="text-sm font-semibold tracking-wide text-[var(--cermin-accent,#3d7c6b)] uppercase">
+        <span className="text-sm font-semibold tracking-wide text-[var(--cermin-accent)] uppercase">
           CERMIN
         </span>
       </div>
@@ -139,7 +139,7 @@ export function DashboardSidebarFallback() {
         {Array.from({ length: 5 }).map((_, i) => (
           <div
             key={i}
-            className="h-11 animate-pulse rounded-lg bg-[var(--bg,#f7f4ef)] motion-reduce:animate-none"
+            className="h-11 animate-pulse rounded-lg bg-[var(--bg)] motion-reduce:animate-none"
           />
         ))}
       </div>

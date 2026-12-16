@@ -21,14 +21,14 @@ async function PengaturanContent() {
 
   return (
     <main className="w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 md:px-8 lg:px-10">
-      <p className="text-sm font-medium tracking-wide text-[var(--cermin-accent,#3d7c6b)] uppercase">
+      <p className="text-sm font-medium tracking-wide text-[var(--cermin-accent)] uppercase">
         CERMIN
       </p>
       <div className="mt-2 w-full">
-        <h1 className="text-3xl font-semibold text-[var(--text,#1f2933)]">
+        <h1 className="text-3xl font-semibold text-[var(--text)]">
           Pengaturan
         </h1>
-        <p className="mt-2 text-sm text-[var(--cermin-muted,#5c6b73)] sm:text-base">
+        <p className="mt-2 text-sm text-[var(--cermin-muted)] sm:text-base">
           {isTherapist
             ? "Ganti kata sandi, ukuran teks mode belajar, dan pasang aplikasi di perangkat Anda."
             : "Sesuaikan ukuran teks dan audio untuk sesi belajar yang Anda pandu. Preferensi ini mengikuti akun Anda, bukan profil murid."}
@@ -61,20 +61,21 @@ async function PengaturanContent() {
         <PreferenceForm
           initialTextSize={pref.textSize}
           initialAudioEnabled={pref.audioEnabled}
+          initialUiSkin={pref.uiSkin}
           fontOnly={isTherapist}
         />
 
         <section
           aria-labelledby="install-app-heading"
-          className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4 sm:p-6"
+          className="rounded-xl border border-[var(--cermin-border)] bg-[var(--surface)] p-4 sm:p-6"
         >
           <h2
             id="install-app-heading"
-            className="text-lg font-semibold text-[var(--text,#1f2933)]"
+            className="text-lg font-semibold text-[var(--text)]"
           >
             Pasang aplikasi
           </h2>
-          <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
+          <p className="mt-1 text-sm text-[var(--cermin-muted)]">
             Pasang CERMIN di perangkat agar cepat dibuka seperti aplikasi.
           </p>
           <div className="mt-4">
@@ -84,11 +85,11 @@ async function PengaturanContent() {
       </div>
 
       {!isTherapist ? (
-        <p className="mt-10 w-full text-sm text-[var(--cermin-muted,#5c6b73)]">
+        <p className="mt-10 w-full text-sm text-[var(--cermin-muted)]">
           Siap mencoba?{" "}
           <Link
             href="/dashboard/sesi"
-            className="font-medium text-[var(--cermin-accent,#3d7c6b)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2"
+            className="font-medium text-[var(--cermin-accent)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2"
           >
             Mulai sesi di halaman Sesi
           </Link>
@@ -97,7 +98,7 @@ async function PengaturanContent() {
       ) : null}
 
       <p
-        className="mt-8 text-xs text-[var(--cermin-muted,#5c6b73)]"
+        className="mt-8 text-xs text-[var(--cermin-muted)]"
         data-app-version={APP_VERSION}
       >
         {appVersionLabel()} · PWA

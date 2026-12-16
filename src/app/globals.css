@@ -1044,15 +1044,18 @@ button.group .belajar-sound-viz {
   color: #ffffff;
 }
 
-[data-theme="xp"] .dashboard-chrome-topbar a,
-[data-theme="xp"] .dashboard-chrome-topbar button,
-[data-theme="xp"] .dashboard-chrome-topbar span,
-[data-theme="xp"] .dashboard-chrome-topbar p {
-  color: inherit;
+[data-theme="xp"] .dashboard-chrome-topbar > div > :not(.theme-switcher) a,
+[data-theme="xp"] .dashboard-chrome-topbar > div > :not(.theme-switcher) button,
+[data-theme="xp"] .dashboard-chrome-topbar .dashboard-chrome-topbar-meta {
+  color: #ffffff;
 }
 
-[data-theme="xp"] .dashboard-chrome-topbar button:hover {
+[data-theme="xp"] .dashboard-chrome-topbar button:not(.theme-switcher *):hover {
   background-color: color-mix(in srgb, #ffffff 18%, transparent) !important;
+}
+
+[data-theme="xp"] .dashboard-chrome-topbar .theme-switcher {
+  color: var(--text);
 }
 
 [data-theme="xp"] .dashboard-chrome-sidebar {

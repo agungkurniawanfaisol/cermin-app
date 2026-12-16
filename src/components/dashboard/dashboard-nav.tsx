@@ -45,7 +45,7 @@ function NavPendingHint() {
     <span
       aria-hidden
       className={cn(
-        "ml-auto size-1.5 shrink-0 rounded-full bg-[var(--cermin-accent,#3d7c6b)] transition-opacity duration-150",
+        "ml-auto size-1.5 shrink-0 rounded-full bg-[var(--cermin-accent)] transition-opacity duration-150",
         pending ? "opacity-100" : "opacity-0",
       )}
     />
@@ -85,12 +85,12 @@ export function DashboardNav({
             onClick={onNavigate}
             className={cn(
               "relative inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg text-sm font-medium transition-colors duration-200",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2",
               vertical ? "w-full px-3 py-2" : "shrink-0 px-2.5 py-2 sm:px-3",
               iconOnly && "justify-center px-0",
               active
-                ? "bg-[var(--accent-soft,#e6f2ee)] text-[var(--cermin-accent,#3d7c6b)]"
-                : "text-[var(--text,#1f2933)] hover:bg-[var(--accent-soft,#e6f2ee)]/70 hover:text-[var(--cermin-accent,#3d7c6b)]",
+                ? "bg-[var(--accent-soft)] text-[var(--cermin-accent)]"
+                : "text-[var(--text)] hover:bg-[var(--accent-soft)]/70 hover:text-[var(--cermin-accent)]",
             )}
             aria-current={active ? "page" : undefined}
             aria-label={iconOnly ? item.label : undefined}
@@ -107,7 +107,7 @@ export function DashboardNav({
             {!vertical ? (
               <span
                 className={cn(
-                  "absolute inset-x-2.5 -bottom-0.5 h-0.5 rounded-full bg-[var(--cermin-accent,#3d7c6b)] transition-opacity duration-200 sm:inset-x-3",
+                  "absolute inset-x-2.5 -bottom-0.5 h-0.5 rounded-full bg-[var(--cermin-accent)] transition-opacity duration-200 sm:inset-x-3",
                   active ? "opacity-100" : "opacity-0",
                 )}
                 aria-hidden
