@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import { APP_NAME, APP_VERSION } from "@/lib/app-version";
+import { UI_SKIN_COOKIE, uiSkinFromDom } from "@/lib/ui-skin";
 import "./globals.css";
 
 const APP_DESCRIPTION =
@@ -45,13 +47,16 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const jar = await cookies();
+  const theme = uiSkinFromDom(jar.get(UI_SKIN_COOKIE)?.value);
+
   return (
-    <html lang="id" className="h-full antialiased">
+    <html lang="id" className="h-full antialiased" data-theme={theme}>
       <body className="min-h-full flex flex-col font-sans">
         {children}
         <ServiceWorkerRegister />
