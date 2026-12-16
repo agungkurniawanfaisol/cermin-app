@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
+import Script from "next/script";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import { APP_NAME, APP_VERSION } from "@/lib/app-version";
-import { UI_SKIN_COOKIE, uiSkinFromDom } from "@/lib/ui-skin";
+import { UI_SKIN_COOKIE } from "@/lib/ui-skin";
 import "./globals.css";
 
 const APP_DESCRIPTION =
@@ -47,17 +47,25 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-export default async function RootLayout({
+/**
+ * Baca cookie theme di browser sebelum paint — jangan pakai cookies() di
+ * root layout (Next Cache Components memblokir prerender /_not-found).
+ */
+const themeBootScript = `(function(){try{var m=document.cookie.match(/(?:^|; )${UI_SKIN_COOKIE}=([^;]*)/);var v=m?decodeURIComponent(m[1]):"cermin";document.documentElement.dataset.theme=v==="xp"?"xp":"cermin";}catch(e){document.documentElement.dataset.theme="cermin";}})();`;
+
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const jar = await cookies();
-  const theme = uiSkinFromDom(jar.get(UI_SKIN_COOKIE)?.value);
-
   return (
-    <html lang="id" className="h-full antialiased" data-theme={theme}>
+    <html lang="id" className="h-full antialiased" data-theme="cermin">
       <body className="min-h-full flex flex-col font-sans">
+        <Script
+          id="cermin-ui-skin-boot"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: themeBootScript }}
+        />
         {children}
         <ServiceWorkerRegister />
       </body>
