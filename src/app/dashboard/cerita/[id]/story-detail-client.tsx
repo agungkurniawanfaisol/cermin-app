@@ -17,7 +17,6 @@ import { StoryMetaForm } from "./story-meta-form";
 import { StoryPreviewPanel } from "./story-preview-panel";
 import { StoryVersionsPanel } from "./story-versions-panel";
 import type { PageMediaItem, StudentOption } from "./page-media-uploader";
-import type { PageMcqSeed } from "./page-mcq-editor";
 import type { ListedStoryVersion } from "@/server/actions/stories";
 
 type PageItem = {
@@ -26,7 +25,6 @@ type PageItem = {
   title: string;
   bodyText: string;
   media: PageMediaItem[];
-  mcq: PageMcqSeed;
 };
 
 type PreviewPage = {

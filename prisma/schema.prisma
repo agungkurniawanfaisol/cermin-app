@@ -42,6 +42,27 @@ enum TextSize {
   XL
 }
 
+enum SessionPhase {
+  PRETEST
+  DOMAIN
+  QUIZ
+  POSTTEST
+  NOTES
+  DONE
+}
+
+enum AssessmentKind {
+  PRETEST
+  POSTTEST
+  QUIZ
+}
+
+/// Bank soal Admin: STANDARD = Pretest+Posttest; QUIZ = Tes setelah Domain.
+enum AssessmentBank {
+  STANDARD
+  QUIZ
+}
+
 model User {
   id             String     @id @default(uuid()) @db.Uuid
   name           String
@@ -263,6 +284,8 @@ model StoryCategory {
   /// Private Storage key in bucket cermin-media (categories/…). Cover kartu pilih kategori.
   imageKey    String?
   stories     Story[]
+  domainProgress SessionDomainProgress[]
+  currentSessions LearningSession[] @relation("SessionCurrentCategory")
 
   // listActiveCategories: isActive + sortOrder
   @@index([isActive, sortOrder])
@@ -291,6 +314,7 @@ model Story {
   versions           StoryVersion[]
   media              MediaAsset[]
   learningSessions   LearningSession[]
+  domainProgress     SessionDomainProgress[]
 
   // List cerita: filter kategori+status; status+sort updated/title
   @@index([categoryId, status])
@@ -430,26 +454,103 @@ model PageMcqChoice {
 }
 
 model LearningSession {
-  id           String               @id @default(uuid()) @db.Uuid
-  studentId    String               @db.Uuid
-  storyId      String               @db.Uuid
-  ledByUserId  String               @db.Uuid
-  startedAt    DateTime             @default(now())
-  endedAt      DateTime?
-  student      Student              @relation(fields: [studentId], references: [id])
-  story        Story                @relation(fields: [storyId], references: [id])
-  ledBy        User                 @relation(fields: [ledByUserId], references: [id])
-  observations SessionObservation[]
-  mcqResponses SessionMcqResponse[]
+  id                String                    @id @default(uuid()) @db.Uuid
+  studentId         String                    @db.Uuid
+  /// Null saat Pretest/Posttest — diisi saat domain cerita aktif.
+  storyId           String?                   @db.Uuid
+  ledByUserId       String                    @db.Uuid
+  startedAt         DateTime                  @default(now())
+  endedAt           DateTime?
+  phase             SessionPhase              @default(PRETEST)
+  currentPageIndex  Int                       @default(0)
+  currentCategoryId String?                   @db.Uuid
+  student           Student                   @relation(fields: [studentId], references: [id])
+  story             Story?                    @relation(fields: [storyId], references: [id])
+  currentCategory   StoryCategory?            @relation("SessionCurrentCategory", fields: [currentCategoryId], references: [id], onDelete: SetNull)
+  ledBy             User                      @relation(fields: [ledByUserId], references: [id])
+  observations      SessionObservation[]
+  mcqResponses      SessionMcqResponse[]
+  domainProgress    SessionDomainProgress[]
+  assessmentResponses SessionAssessmentResponse[]
 
   // Riwayat sesi: per murid / pemandu + urutan waktu
   @@index([studentId, startedAt(sort: Desc)])
   @@index([studentId, endedAt, startedAt(sort: Desc)])
+  /// Resume: lookup sesi terbuka per murid
+  @@index([studentId, endedAt])
   @@index([ledByUserId, startedAt(sort: Desc)])
   @@index([storyId])
   @@index([startedAt(sort: Desc)])
   @@index([endedAt, startedAt(sort: Desc)])
+  @@index([phase])
   @@map("learning_sessions")
+}
+
+model SessionDomainProgress {
+  id            String           @id @default(uuid()) @db.Uuid
+  sessionId     String           @db.Uuid
+  categoryId    String           @db.Uuid
+  storyId       String           @db.Uuid
+  lastPageIndex Int              @default(0)
+  completedAt   DateTime?
+  session       LearningSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  category      StoryCategory    @relation(fields: [categoryId], references: [id])
+  story         Story            @relation(fields: [storyId], references: [id])
+
+  @@unique([sessionId, categoryId])
+  @@index([sessionId])
+  @@index([categoryId])
+  @@map("session_domain_progress")
+}
+
+model AssessmentQuestion {
+  id              String             @id @default(uuid()) @db.Uuid
+  bank            AssessmentBank     @default(STANDARD)
+  prompt          String             @default("")
+  /// Private Storage keys (cermin-media), gambar soal (maks 4 di validasi).
+  promptImageKeys String[]           @default([])
+  /// Jawaban benar: A…F
+  correctKey      String
+  sortOrder       Int                @default(0)
+  isActive        Boolean            @default(true)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  choices         AssessmentChoice[]
+  responses       SessionAssessmentResponse[]
+
+  @@index([bank, isActive, sortOrder])
+  @@map("assessment_questions")
+}
+
+model AssessmentChoice {
+  id         String             @id @default(uuid()) @db.Uuid
+  questionId String             @db.Uuid
+  /// A…F
+  key        String
+  labelText  String             @default("")
+  /// Private Storage key (cermin-media), gambar pilihan opsional.
+  imageKey   String?
+  question   AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, key])
+  @@map("assessment_choices")
+}
+
+model SessionAssessmentResponse {
+  id          String             @id @default(uuid()) @db.Uuid
+  sessionId   String             @db.Uuid
+  questionId  String             @db.Uuid
+  /// Fase sesi saat menjawab (PRETEST/POSTTEST → bank STANDARD; QUIZ → bank QUIZ).
+  phase       AssessmentKind
+  selectedKey String
+  answeredAt  DateTime           @default(now())
+  session     LearningSession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question    AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, questionId, phase])
+  @@index([questionId])
+  @@index([sessionId, phase])
+  @@map("session_assessment_responses")
 }
 
 model SessionObservation {

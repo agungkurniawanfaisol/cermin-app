@@ -329,6 +329,54 @@
   overscroll-behavior-y: contain;
 }
 
+/* Hub domain: satu layar penuh, tanpa scroll ke section dewasa */
+.belajar-viewport-container--hub {
+  overflow: hidden;
+  scroll-snap-type: none;
+}
+
+.belajar-book-stage {
+  perspective: 1400px;
+  perspective-origin: 50% 50%;
+  touch-action: pan-y;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.belajar-book-leaf {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition: transform 0.12s ease-out;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+.belajar-book-leaf--flip-next {
+  transform-origin: left center;
+  transition: transform 0.38s ease-in;
+  transform: rotateY(-92deg);
+}
+
+.belajar-book-leaf--flip-prev {
+  transform-origin: right center;
+  transition: transform 0.38s ease-in;
+  transform: rotateY(92deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .belajar-book-leaf,
+  .belajar-book-leaf--flip-next,
+  .belajar-book-leaf--flip-prev {
+    transition: none;
+    transform: none;
+  }
+}
+
 .belajar-snap-page {
   scroll-snap-align: start;
   scroll-snap-stop: always;
@@ -421,18 +469,27 @@
   border-radius: 1.25rem;
 }
 
-/* Foto murid: fleksibel di portrait, terkunci di landscape */
+/* Foto kiri: isi ruang stage setinggi mungkin */
 .belajar-portrait {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: min(72dvh, 36rem);
-  max-height: none;
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
   background-color: var(--belajar-page);
   border: 2px solid var(--belajar-line);
   border-radius: 1.25rem;
   overflow: hidden;
+}
+
+.belajar-portrait img {
+  max-height: 100%;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
 }
 
 /* Pengaturan landscape umum (HP & Tablet Landscape) */
@@ -762,5 +819,151 @@ button.group .belajar-sound-viz {
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;
+  }
+}
+
+/* Fase Tes: overlay feedback — bintang terbang saat benar; soft drop saat salah */
+.asesmen-feedback-overlay {
+  background: color-mix(in srgb, #1f2933 32%, transparent);
+}
+
+.asesmen-feedback-overlay--correct {
+  background: color-mix(in srgb, #2f6f4e 34%, transparent);
+}
+
+.asesmen-feedback-overlay--incorrect {
+  background: color-mix(in srgb, #9b2c2c 28%, transparent);
+}
+
+.asesmen-feedback-card--correct {
+  animation: asesmen-card-pop 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.asesmen-feedback-card--incorrect {
+  animation: asesmen-card-shake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.asesmen-feedback-star {
+  position: absolute;
+  display: block;
+  background: currentColor;
+  opacity: 0.95;
+  clip-path: polygon(
+    50% 0%,
+    61% 35%,
+    98% 35%,
+    68% 57%,
+    79% 91%,
+    50% 70%,
+    21% 91%,
+    32% 57%,
+    2% 35%,
+    39% 35%
+  );
+  animation-name: asesmen-star-fly;
+  animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+  animation-iteration-count: 1;
+  animation-fill-mode: forwards;
+  color: #3d7c6b;
+}
+
+.asesmen-feedback-star:nth-child(3n) {
+  color: #2f6f4e;
+}
+
+.asesmen-feedback-star:nth-child(5n) {
+  color: #0b6e4f;
+}
+
+.asesmen-feedback-drop {
+  position: absolute;
+  display: block;
+  border-radius: 9999px;
+  background: color-mix(in srgb, #9b2c2c 35%, white);
+  opacity: 0;
+  animation: asesmen-drop-fall 1.4s ease-out both;
+}
+
+@keyframes asesmen-star-fly {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.25);
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+    transform: translate3d(
+        calc(var(--star-drift-x, 40px) * 0.15),
+        calc(var(--star-drift-y, -110px) * 0.12),
+        0
+      )
+      rotate(18deg) scale(1.35);
+  }
+  100% {
+    transform: translate3d(
+        var(--star-drift-x, 40px),
+        var(--star-drift-y, -160px),
+        0
+      )
+      rotate(72deg) scale(0.55);
+    opacity: 0;
+  }
+}
+
+@keyframes asesmen-drop-fall {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.6);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(0, 120px, 0) scale(0.9);
+    opacity: 0;
+  }
+}
+
+@keyframes asesmen-card-pop {
+  0% {
+    transform: scale(0.82);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes asesmen-card-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-10px, 0, 0);
+  }
+  40% {
+    transform: translate3d(9px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-6px, 0, 0);
+  }
+  80% {
+    transform: translate3d(4px, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asesmen-feedback-star,
+  .asesmen-feedback-drop,
+  .asesmen-feedback-card--correct,
+  .asesmen-feedback-card--incorrect {
+    animation: none !important;
+    opacity: 0.85 !important;
+    transform: none !important;
   }
 }

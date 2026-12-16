@@ -6,20 +6,27 @@ import {
   useRef,
   useState,
   useTransition,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
+import {
+  completeDomain,
   endLearningSession,
-  updateSessionStudent,
+  saveSessionCursor,
   type SessionForReader,
   type SessionReaderPage,
 } from "@/server/actions/sessions";
 import { ChangeStoryDialog } from "./change-story-dialog";
 import { EvaluationPanel } from "./evaluation-panel";
 import { ObservationPanel } from "./observation-panel";
-import { PageMcqBlock } from "./page-mcq";
+import { playUiSound } from "@/lib/ui-sounds";
 import { PageAudioDock, PageImage } from "./page-media";
 
 const TEXT_SIZE_CLASS: Record<
@@ -32,8 +39,13 @@ const TEXT_SIZE_CLASS: Record<
   XL: "text-2xl sm:text-3xl md:text-4xl leading-relaxed",
 };
 
+const FLIP_MS = 380;
+const SWIPE_THRESHOLD_PX = 56;
+
 function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
@@ -41,99 +53,98 @@ function resolvePortrait(
   page: SessionReaderPage,
   studentId: string,
 ): SessionReaderPage["portraitImage"] {
-  return page.portraitsByStudentId[studentId] ?? null;
+  return page.portraitsByStudentId[studentId] ?? page.portraitImage ?? null;
 }
 
 function StoryPageSlide({
   page,
   studentId,
   bodyClass,
-  onScrollToMcq,
 }: {
   page: SessionReaderPage;
   studentId: string;
   bodyClass: string;
-  onScrollToMcq?: () => void;
 }) {
   const portrait = resolvePortrait(page, studentId);
+  const hasLeftImage = Boolean(portrait) || page.storyImages.length > 0;
 
   return (
-    <div className="grid flex-1 min-h-0 grid-cols-1 landscape:grid-cols-2 md:grid-cols-2 gap-2 sm:gap-3 md:gap-5 px-3 sm:px-5 md:px-8 py-2 overflow-hidden items-stretch">
-      <div className="belajar-portrait flex h-full min-h-0 items-center justify-center p-2 sm:p-3 overflow-hidden">
+    <div className="grid h-full min-h-0 flex-1 grid-cols-1 items-stretch gap-2 overflow-hidden px-2 py-1.5 sm:gap-3 sm:px-4 md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] md:gap-4 md:px-6 landscape:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      {/* Kiri: foto besar */}
+      <div className="belajar-portrait flex h-full min-h-0 flex-col items-center justify-center overflow-hidden p-1 sm:p-2">
         {portrait ? (
           <PageImage
             key={`${portrait.id}-${studentId}`}
             image={portrait}
             variant="portrait"
           />
-        ) : (
+        ) : null}
+        {page.storyImages.map((image, i) => (
+          <PageImage
+            key={image.id}
+            image={image}
+            variant={!portrait && i === 0 ? "portrait" : "story"}
+          />
+        ))}
+        {!hasLeftImage ? (
           <p
-            className="max-w-xs text-center text-xs sm:text-sm md:text-base text-[var(--belajar-quiet,#5c6b73)]"
+            className="max-w-xs text-center text-xs text-[var(--belajar-quiet,#5c6b73)] sm:text-sm md:text-base"
             role="status"
           >
-            Belum ada foto murid untuk halaman ini.
+            Belum ada foto untuk halaman ini.
           </p>
-        )}
+        ) : null}
       </div>
 
-      <div className="belajar-page-card flex h-full min-h-0 flex-col justify-center items-center p-3 sm:p-5 md:p-6 overflow-y-auto">
+      {/* Kanan: teks saja */}
+      <div className="belajar-page-card flex h-full min-h-0 flex-col items-center justify-center overflow-y-auto p-3 sm:p-4 md:p-5">
         <p
-          className={`belajar-body-text whitespace-pre-wrap text-[var(--belajar-ink,#1f2933)] text-center ${bodyClass}`}
+          className={`belajar-body-text whitespace-pre-wrap text-center text-[var(--belajar-ink,#1f2933)] ${bodyClass}`}
         >
           {page.bodyText?.trim()
             ? page.bodyText
             : "Halaman ini belum ada teks."}
         </p>
-        {page.storyImages.length > 0 ? (
-          <div className="w-full space-y-2 pt-2">
-            {page.storyImages.map((image) => (
-              <PageImage key={image.id} image={image} variant="story" />
-            ))}
-          </div>
-        ) : null}
-
-        {page.mcq && onScrollToMcq ? (
-          <div className="mt-3 sm:mt-4 flex w-full max-w-sm flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-accent-soft,#e6f2ee)] p-2.5 sm:p-3 text-center shrink-0">
-            <p className="text-xs sm:text-sm font-semibold text-[var(--belajar-ink,#1f2933)]">
-              Ada pertanyaan untukmu di bawah!
-            </p>
-            <button
-              type="button"
-              onClick={onScrollToMcq}
-              className="inline-flex min-h-10 sm:min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--belajar-accent,#3d7c6b)] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-[#34695b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] shadow-xs transition-colors cursor-pointer"
-            >
-              <ChevronDown className="size-4 sm:size-5 shrink-0" aria-hidden />
-              <span>Klik ke Bawah untuk Menjawab</span>
-            </button>
-            <span className="text-[11px] sm:text-xs text-[var(--belajar-quiet,#5c6b73)]">
-              Atau geser layar ke bawah
-            </span>
-          </div>
-        ) : null}
       </div>
     </div>
   );
 }
 
-export function SessionReader({ session }: { session: SessionForReader }) {
+type FlipDir = "next" | "prev";
+
+export function SessionReader({
+  session,
+  hubMode = false,
+}: {
+  session: SessionForReader;
+  /** Dari hub Pretest→Domain→Posttest: simpan cursor + selesai domain. */
+  hubMode?: boolean;
+}) {
   const router = useRouter();
-  const pageIndexRef = useRef(0);
-  const [pageIndex, setPageIndex] = useState(0);
+  const initialPage = Math.max(
+    0,
+    Math.min(session.pages.length - 1, session.currentPageIndex ?? 0),
+  );
+  const pageIndexRef = useRef(initialPage);
+  const [pageIndex, setPageIndex] = useState(initialPage);
   const [readingDone, setReadingDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [studentPending, startStudentTransition] = useTransition();
-  /** Lokal dulu — ganti nama instan tanpa tunggu router.refresh. */
-  const [studentId, setStudentId] = useState(session.student.id);
+  /** Murid sesi tetap — ganti nama lewat keluar sesi dulu. */
+  const studentId = session.student.id;
   const ended = Boolean(session.endedAt);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLElement>(null);
   const storyRef = useRef<HTMLElement>(null);
-  const mcqRef = useRef<HTMLElement>(null);
   const adultRef = useRef<HTMLElement>(null);
+  const cursorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flippingRef = useRef(false);
+  const [flipDir, setFlipDir] = useState<FlipDir | null>(null);
+  const [dragRotate, setDragRotate] = useState(0);
+  const pointerStartX = useRef<number | null>(null);
+  const pointerActive = useRef(false);
 
-  const selectedStudentName =
-    session.studentOptions.find((s) => s.id === studentId)?.initials ??
-    session.student.initials;
+  const selectedStudentName = session.student.initials;
 
   const pages = session.pages;
   const total = pages.length;
@@ -141,35 +152,150 @@ export function SessionReader({ session }: { session: SessionForReader }) {
   const bodyClass = TEXT_SIZE_CLASS[session.preference.textSize];
   const showAudio = session.preference.audioEnabled;
   const progressPct = total > 0 ? ((pageIndex + 1) / total) * 100 : 0;
-
-  useEffect(() => {
-    setStudentId(session.student.id);
-  }, [session.student.id]);
+  const hubBackHref = `/sesi/jalankan/${session.id}`;
 
   useEffect(() => {
     pageIndexRef.current = pageIndex;
   }, [pageIndex]);
 
-  /** Satu halaman aktif: reset scroll kontainer dan window ke atas. */
+  useEffect(() => {
+    return () => {
+      if (cursorTimerRef.current) clearTimeout(cursorTimerRef.current);
+      if (flipTimerRef.current) clearTimeout(flipTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hubMode || ended) return;
+    if (cursorTimerRef.current) clearTimeout(cursorTimerRef.current);
+    cursorTimerRef.current = setTimeout(() => {
+      void saveSessionCursor({
+        sessionId: session.id,
+        pageIndex,
+        categoryId: session.currentCategoryId ?? session.story.categoryId,
+        storyId: session.story.id,
+      });
+    }, 400);
+    return () => {
+      if (cursorTimerRef.current) clearTimeout(cursorTimerRef.current);
+    };
+  }, [
+    hubMode,
+    ended,
+    pageIndex,
+    session.id,
+    session.currentCategoryId,
+    session.story.categoryId,
+    session.story.id,
+  ]);
+
   const goToPage = useCallback(
     (index: number) => {
       const next = Math.max(0, Math.min(total - 1, index));
       setPageIndex(next);
-      const behavior = prefersReducedMotion() ? "auto" : "smooth";
-      containerRef.current?.scrollTo({ top: 0, behavior });
-      window.scrollTo({ top: 0, behavior });
+      if (!hubMode) {
+        const behavior = prefersReducedMotion() ? "auto" : "smooth";
+        containerRef.current?.scrollTo({ top: 0, behavior });
+        window.scrollTo({ top: 0, behavior });
+      }
     },
-    [total],
+    [hubMode, total],
+  );
+
+  const turnPage = useCallback(
+    (dir: FlipDir) => {
+      const atStart = pageIndexRef.current <= 0;
+      const atEnd = pageIndexRef.current >= total - 1;
+      if (dir === "prev" && atStart) return;
+      if (dir === "next" && atEnd) return;
+      if (flippingRef.current) return;
+
+      playUiSound("navigate");
+
+      if (prefersReducedMotion()) {
+        goToPage(
+          dir === "next"
+            ? pageIndexRef.current + 1
+            : pageIndexRef.current - 1,
+        );
+        setDragRotate(0);
+        return;
+      }
+
+      flippingRef.current = true;
+      setFlipDir(dir);
+      setDragRotate(0);
+      if (flipTimerRef.current) clearTimeout(flipTimerRef.current);
+      flipTimerRef.current = setTimeout(() => {
+        goToPage(
+          dir === "next"
+            ? pageIndexRef.current + 1
+            : pageIndexRef.current - 1,
+        );
+        setFlipDir(null);
+        flippingRef.current = false;
+      }, FLIP_MS);
+    },
+    [goToPage, total],
   );
 
   const goPrev = useCallback(() => {
-    goToPage(pageIndexRef.current - 1);
-  }, [goToPage]);
+    turnPage("prev");
+  }, [turnPage]);
 
   const goNext = useCallback(() => {
-    if (pageIndexRef.current >= total - 1) return;
-    goToPage(pageIndexRef.current + 1);
-  }, [goToPage, total]);
+    turnPage("next");
+  }, [turnPage]);
+
+  const onBookPointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
+    if (flippingRef.current) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, a, select, input, textarea, label")) return;
+    pointerActive.current = true;
+    pointerStartX.current = e.clientX;
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  }, []);
+
+  const onBookPointerMove = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!pointerActive.current || pointerStartX.current == null) return;
+    if (flippingRef.current) return;
+    const dx = e.clientX - pointerStartX.current;
+    const clamped = Math.max(-72, Math.min(72, dx * 0.18));
+    setDragRotate(clamped);
+  }, []);
+
+  const onBookPointerUp = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (!pointerActive.current || pointerStartX.current == null) {
+        pointerActive.current = false;
+        pointerStartX.current = null;
+        return;
+      }
+      const dx = e.clientX - pointerStartX.current;
+      pointerActive.current = false;
+      pointerStartX.current = null;
+      try {
+        (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
+      } catch {
+        // ignore
+      }
+
+      if (Math.abs(dx) >= SWIPE_THRESHOLD_PX) {
+        if (dx < 0) turnPage("next");
+        else turnPage("prev");
+        return;
+      }
+      setDragRotate(0);
+    },
+    [turnPage],
+  );
+
+  const onBookPointerCancel = useCallback(() => {
+    pointerActive.current = false;
+    pointerStartX.current = null;
+    if (!flippingRef.current) setDragRotate(0);
+  }, []);
 
   const scrollToStory = useCallback(() => {
     const behavior = prefersReducedMotion() ? "auto" : "smooth";
@@ -181,22 +307,30 @@ export function SessionReader({ session }: { session: SessionForReader }) {
     }
   }, []);
 
-  const scrollToMcq = useCallback(() => {
-    const behavior = prefersReducedMotion() ? "auto" : "smooth";
-    mcqRef.current?.scrollIntoView({ behavior, block: "start" });
-  }, []);
-
-  const scrollToAdult = useCallback(() => {
-    setReadingDone(true);
-    requestAnimationFrame(() => {
-      adultRef.current?.scrollIntoView({
-        behavior: prefersReducedMotion() ? "auto" : "smooth",
-        block: "start",
-      });
-    });
-  }, []);
-
   function onFinishStory() {
+    if (hubMode && !ended) {
+      setError(null);
+      startTransition(async () => {
+        const categoryId =
+          session.currentCategoryId ?? session.story.categoryId;
+        await saveSessionCursor({
+          sessionId: session.id,
+          pageIndex: pageIndexRef.current,
+          categoryId,
+          storyId: session.story.id,
+        });
+        const result = await completeDomain({
+          sessionId: session.id,
+          categoryId,
+        });
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        router.push(hubBackHref);
+      });
+      return;
+    }
     setReadingDone(true);
     requestAnimationFrame(() => {
       adultRef.current?.scrollIntoView({
@@ -206,21 +340,16 @@ export function SessionReader({ session }: { session: SessionForReader }) {
     });
   }
 
-  function onChangeStudent(nextStudentId: string) {
-    if (nextStudentId === studentId || ended) return;
-    const previousId = studentId;
+  function onBackToHub() {
     setError(null);
-    setStudentId(nextStudentId);
-    startStudentTransition(async () => {
-      const result = await updateSessionStudent({
+    startTransition(async () => {
+      await saveSessionCursor({
         sessionId: session.id,
-        studentId: nextStudentId,
+        pageIndex: pageIndexRef.current,
+        categoryId: session.currentCategoryId ?? session.story.categoryId,
+        storyId: session.story.id,
       });
-      if (!result.ok) {
-        setStudentId(previousId);
-        setError(result.error);
-      }
-      // Tanpa router.refresh — foto sudah dari portraitsByStudentId lokal.
+      router.push(hubBackHref);
     });
   }
 
@@ -254,64 +383,85 @@ export function SessionReader({ session }: { session: SessionForReader }) {
   }
 
   const isLastPage = pageIndex >= total - 1;
+  const leafTransform =
+    flipDir === "next"
+      ? undefined
+      : flipDir === "prev"
+        ? undefined
+        : dragRotate !== 0
+          ? `rotateY(${dragRotate}deg)`
+          : undefined;
+  const leafClass =
+    flipDir === "next"
+      ? "belajar-book-leaf belajar-book-leaf--flip-next"
+      : flipDir === "prev"
+        ? "belajar-book-leaf belajar-book-leaf--flip-prev"
+        : "belajar-book-leaf";
+
+  const navIconBtn =
+    "inline-flex size-11 shrink-0 items-center justify-center rounded-xl border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] disabled:opacity-40";
 
   return (
     <main
       ref={containerRef}
-      className="belajar-viewport-container w-full"
+      className={
+        hubMode
+          ? "belajar-viewport-container belajar-viewport-container--hub w-full"
+          : "belajar-viewport-container w-full"
+      }
     >
-      {/* SCREEN 1: Layar Cerita Utama (Strictly 100dvh di HP Landscape & Tablet Landscape) */}
       <section
         ref={storyRef}
         aria-label="Layar cerita"
-        className="belajar-snap-page flex h-dvh max-h-dvh flex-col justify-between overflow-hidden"
+        className="belajar-snap-page flex h-dvh max-h-dvh flex-col overflow-hidden"
       >
-        <header className="belajar-stage__header shrink-0 px-3 pt-[max(0.35rem,env(safe-area-inset-top))] pb-1 sm:px-5 sm:pt-2 md:px-8 space-y-1">
-          <div className="flex items-center justify-between gap-2">
+        <header className="belajar-stage__header shrink-0 space-y-1 px-2 pt-[max(0.35rem,env(safe-area-inset-top))] pb-1 sm:px-4 sm:pt-2 md:px-6">
+          <div className="flex items-center gap-2">
+            {hubMode ? (
+              <button
+                type="button"
+                onClick={onBackToHub}
+                disabled={pending}
+                aria-label="Kembali ke hub"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] text-[var(--belajar-accent,#3d7c6b)] hover:bg-[var(--belajar-accent-soft,#e6f2ee)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] disabled:opacity-50"
+              >
+                <ArrowLeft className="size-5" aria-hidden />
+              </button>
+            ) : null}
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[11px] sm:text-xs font-medium text-[var(--belajar-quiet,#5c6b73)]">
+              <p className="truncate text-[11px] font-medium text-[var(--belajar-quiet,#5c6b73)] sm:text-xs">
                 {session.story.categoryName}
               </p>
-              <h1 className="truncate text-sm sm:text-base md:text-xl font-semibold text-[var(--belajar-ink,#1f2933)]">
+              <h1 className="truncate text-sm font-semibold text-[var(--belajar-ink,#1f2933)] sm:text-base md:text-xl">
                 {session.story.title}
               </h1>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <p
-                className="shrink-0 rounded-full bg-[var(--belajar-accent-soft,#e6f2ee)] px-2.5 py-0.5 text-xs sm:text-sm font-semibold text-[var(--belajar-accent,#3d7c6b)]"
+                className="shrink-0 rounded-full bg-[var(--belajar-accent-soft,#e6f2ee)] px-2.5 py-0.5 text-xs font-semibold text-[var(--belajar-accent,#3d7c6b)] sm:text-sm"
                 aria-live="polite"
               >
-                <span className="sr-only">Halaman {pageIndex + 1} dari {total}</span>
-                <span aria-hidden>{pageIndex + 1}/{total}</span>
+                <span className="sr-only">
+                  Halaman {pageIndex + 1} dari {total}
+                </span>
+                <span aria-hidden>
+                  {pageIndex + 1}/{total}
+                </span>
               </p>
-              <div className="flex items-center gap-1.5">
-                <label
-                  htmlFor="belajar-student"
-                  className="shrink-0 text-xs sm:text-sm font-medium text-[var(--belajar-quiet,#5c6b73)] hidden sm:inline"
-                >
-                  Murid:
-                </label>
-                <select
-                  id="belajar-student"
-                  value={studentId}
-                  disabled={ended || session.studentOptions.length === 0}
-                  onChange={(e) => onChangeStudent(e.target.value)}
-                  className="h-8 sm:h-9 max-w-[120px] sm:max-w-[180px] truncate rounded-lg border border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] px-2 text-xs sm:text-sm font-semibold text-[var(--belajar-ink,#1f2933)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] disabled:opacity-60"
-                >
-                  {session.studentOptions.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.initials}
-                    </option>
-                  ))}
-                </select>
-                {studentPending ? (
-                  <span className="sr-only" role="status">
-                    Menyimpan nama murid…
-                  </span>
-                ) : null}
-              </div>
+              <p
+                className="max-w-[120px] truncate rounded-lg border border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] px-2.5 py-1.5 text-xs font-semibold text-[var(--belajar-ink,#1f2933)] sm:max-w-[180px] sm:px-3 sm:text-sm"
+                title="Ganti murid: keluar sesi dulu, lalu mulai lagi"
+              >
+                <span className="sr-only">Murid: </span>
+                {selectedStudentName}
+              </p>
             </div>
           </div>
+          {hubMode && error ? (
+            <p className="truncate text-xs text-[#9b2c2c]" role="alert">
+              {error}
+            </p>
+          ) : null}
           <div
             className="belajar-progress-track"
             role="progressbar"
@@ -327,58 +477,60 @@ export function SessionReader({ session }: { session: SessionForReader }) {
           </div>
         </header>
 
-        {currentPage ? (
-          <StoryPageSlide
-            key={currentPage.id}
-            page={currentPage}
-            studentId={studentId}
-            bodyClass={bodyClass}
-            onScrollToMcq={scrollToMcq}
-          />
-        ) : null}
+        <div
+          className="belajar-book-stage min-h-0 flex-1"
+          onPointerDown={onBookPointerDown}
+          onPointerMove={onBookPointerMove}
+          onPointerUp={onBookPointerUp}
+          onPointerCancel={onBookPointerCancel}
+        >
+          <div
+            className={leafClass}
+            style={leafTransform ? { transform: leafTransform } : undefined}
+          >
+            {currentPage ? (
+              <StoryPageSlide
+                key={currentPage.id}
+                page={currentPage}
+                studentId={studentId}
+                bodyClass={bodyClass}
+              />
+            ) : null}
+          </div>
+        </div>
 
         <nav
           className="belajar-nav-docked shrink-0"
           aria-label="Navigasi halaman"
         >
-          <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-1 sm:px-4">
+          <div className="flex w-full items-center gap-2 px-1 sm:px-2">
             <button
               type="button"
               onClick={goPrev}
-              disabled={pageIndex === 0}
-              className="inline-flex min-h-10 sm:min-h-11 items-center justify-center gap-1 rounded-xl border border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] px-3 py-1.5 text-xs sm:text-base font-semibold text-[var(--belajar-ink,#1f2933)] hover:bg-[var(--belajar-accent-soft,#e6f2ee)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] disabled:opacity-40"
+              disabled={pageIndex === 0 || Boolean(flipDir)}
+              aria-label="Sebelumnya"
+              className={`${navIconBtn} border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] text-[var(--belajar-ink,#1f2933)] hover:bg-[var(--belajar-accent-soft,#e6f2ee)]`}
             >
-              <ChevronLeft className="size-4 sm:size-5 shrink-0" aria-hidden />
-              Sebelumnya
+              <ChevronLeft className="size-5 shrink-0" aria-hidden />
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1">
               {showAudio && (currentPage?.title || currentPage?.bodyText) ? (
                 <PageAudioDock
                   title={currentPage.title}
                   bodyText={currentPage.bodyText}
                   audios={currentPage.storyAudios}
+                  iconOnly
                 />
               ) : null}
-              {currentPage?.mcq ? (
-                <button
-                  type="button"
-                  onClick={scrollToMcq}
-                  className="inline-flex min-h-10 sm:min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent-soft,#e6f2ee)] px-3 sm:px-4 py-1.5 text-xs sm:text-sm md:text-base font-bold text-[var(--belajar-accent,#3d7c6b)] hover:bg-[#d8ece4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] shadow-xs cursor-pointer"
-                  aria-label="Klik ke bawah untuk soal pilihan"
-                >
-                  <ChevronDown className="size-4 sm:size-5 shrink-0" aria-hidden />
-                  <span>Klik ke Bawah</span>
-                </button>
-              ) : isLastPage ? (
+              {isLastPage && !hubMode ? (
                 <button
                   type="button"
                   onClick={onFinishStory}
-                  className="inline-flex min-h-10 sm:min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--belajar-accent-soft,#e6f2ee)] px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-semibold text-[var(--belajar-accent,#3d7c6b)] hover:bg-[#d8ece4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)]"
+                  className="inline-flex size-11 items-center justify-center rounded-xl bg-[var(--belajar-accent-soft,#e6f2ee)] text-[var(--belajar-accent,#3d7c6b)] hover:bg-[#d8ece4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)]"
                   aria-label="Selesai membaca, ke catatan sesi di bawah"
                 >
-                  <ChevronDown className="size-4 shrink-0" aria-hidden />
-                  <span>Catatan di Bawah</span>
+                  <ChevronDown className="size-5 shrink-0" aria-hidden />
                 </button>
               ) : null}
             </div>
@@ -387,201 +539,117 @@ export function SessionReader({ session }: { session: SessionForReader }) {
               <button
                 type="button"
                 onClick={onFinishStory}
-                className="inline-flex min-h-10 sm:min-h-11 items-center justify-center rounded-xl border border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent,#3d7c6b)] px-3 py-1.5 text-xs sm:text-base font-semibold text-white hover:bg-[#34695b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)]"
+                disabled={pending}
+                className="inline-flex min-h-11 max-w-[9.5rem] shrink-0 items-center justify-center rounded-xl border border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent,#3d7c6b)] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#34695b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] disabled:opacity-50 sm:max-w-none sm:px-3 sm:text-sm"
               >
-                Selesaikan Cerita
+                {hubMode
+                  ? pending
+                    ? "…"
+                    : "Selesai domain"
+                  : "Selesaikan Cerita"}
               </button>
             ) : (
               <button
                 type="button"
                 onClick={goNext}
-                className="inline-flex min-h-10 sm:min-h-11 items-center justify-center gap-1 rounded-xl border border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent,#3d7c6b)] px-3 py-1.5 text-xs sm:text-base font-semibold text-white hover:bg-[#34695b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)]"
+                disabled={Boolean(flipDir)}
+                aria-label="Berikutnya"
+                className={`${navIconBtn} border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent,#3d7c6b)] text-white hover:bg-[#34695b]`}
               >
-                Berikutnya
-                <ChevronRight className="size-4 sm:size-5 shrink-0" aria-hidden />
+                <ChevronRight className="size-5 shrink-0" aria-hidden />
               </button>
             )}
           </div>
         </nav>
       </section>
 
-      {/* SCREEN 2: Layar Soal Pilihan Ganda (Conditional snap page) */}
-      {currentPage?.mcq ? (
+      {!hubMode ? (
         <section
-          ref={mcqRef}
-          aria-label="Layar soal pilihan"
-          className="belajar-snap-page flex h-dvh min-h-dvh max-h-dvh flex-col justify-between items-center p-3 sm:p-5 md:p-6 bg-[var(--belajar-ground)] overflow-y-auto"
+          ref={adultRef}
+          aria-label="Untuk orang dewasa"
+          className="belajar-snap-page flex min-h-dvh flex-col overflow-y-auto bg-[var(--belajar-ground)] p-4 sm:p-6 md:p-8 lg:p-10"
         >
-          <div className="w-full max-w-2xl flex flex-1 flex-col justify-between gap-2.5 sm:gap-3 my-auto">
-            {/* Top navigation bar within Screen 2 */}
-            <div className="flex w-full items-center justify-between gap-2 shrink-0">
+          <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 pb-12">
+            <div className="flex justify-start">
               <button
                 type="button"
                 onClick={scrollToStory}
-                className="inline-flex min-h-9 sm:min-h-10 items-center justify-center gap-1.5 rounded-lg border border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] px-3 py-1.5 text-xs sm:text-sm font-semibold text-[var(--belajar-quiet,#5c6b73)] hover:bg-[var(--belajar-accent-soft,#e6f2ee)] hover:text-[var(--belajar-accent,#3d7c6b)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)]"
+                className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] px-3 py-1.5 text-xs font-semibold text-[var(--belajar-quiet,#5c6b73)] hover:bg-[var(--belajar-accent-soft,#e6f2ee)] hover:text-[var(--belajar-accent,#3d7c6b)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] sm:min-h-10 sm:text-sm"
               >
-                <ChevronUp className="size-4 shrink-0" aria-hidden />
+                <span aria-hidden>↑</span>
                 <span>Kembali ke cerita</span>
               </button>
-
-              <button
-                type="button"
-                onClick={scrollToAdult}
-                className="inline-flex min-h-9 sm:min-h-10 items-center justify-center gap-1.5 rounded-lg border-2 border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent-soft,#e6f2ee)] px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-bold text-[var(--belajar-accent,#3d7c6b)] hover:bg-[#d8ece4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] shadow-xs cursor-pointer"
-                aria-label="Klik ke bawah untuk catatan sesi"
-              >
-                <ChevronDown className="size-4 shrink-0" aria-hidden />
-                <span>Catatan di Bawah</span>
-              </button>
-
-              {isLastPage ? (
-                <button
-                  type="button"
-                  onClick={onFinishStory}
-                  className="inline-flex min-h-9 sm:min-h-10 items-center justify-center gap-1.5 rounded-lg bg-[var(--belajar-accent,#3d7c6b)] px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#34695b]"
-                >
-                  <span>Selesaikan Cerita</span>
-                  <ChevronDown className="size-4 shrink-0" aria-hidden />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={goNext}
-                  className="inline-flex min-h-9 sm:min-h-10 items-center justify-center gap-1.5 rounded-lg bg-[var(--belajar-accent,#3d7c6b)] px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#34695b]"
-                >
-                  <span>Berikutnya</span>
-                  <ChevronRight className="size-4 shrink-0" aria-hidden />
-                </button>
-              )}
             </div>
 
-            <div className="flex-1 min-h-0 flex flex-col justify-center">
-              <PageMcqBlock
-                sessionId={session.id}
-                studentId={studentId}
-                mcq={currentPage.mcq}
-                disabled={ended}
-              />
-            </div>
-
-            {/* Bottom prompt card & downward button on Screen 2 */}
-            <div className="flex w-full flex-col sm:flex-row items-center justify-between gap-2 rounded-2xl border-2 border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-accent-soft,#e6f2ee)] p-2.5 sm:p-3 text-center shrink-0">
-              <button
-                type="button"
-                onClick={scrollToAdult}
-                className="inline-flex min-h-10 sm:min-h-11 w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-[var(--belajar-accent,#3d7c6b)] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-[#34695b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] shadow-xs transition-colors cursor-pointer"
-                aria-label="Klik ke bawah untuk catatan sesi orang dewasa"
+            {readingDone ? (
+              <div
+                className="belajar-page-card p-5 text-center sm:p-6"
+                role="status"
               >
-                <ChevronDown className="size-4 sm:size-5 shrink-0" aria-hidden />
-                <span>{isLastPage ? "Selesai & Ke Catatan di Bawah" : "Klik ke Bawah untuk Catatan Sesi"}</span>
-              </button>
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] sm:text-xs text-[var(--belajar-quiet,#5c6b73)]">
-                  Atau geser layar ke bawah
-                </span>
-                {!isLastPage ? (
+                <p className="text-xl font-semibold text-[var(--belajar-ink,#1f2933)] sm:text-2xl">
+                  Cerita selesai. Terima kasih sudah membaca bersama.
+                </p>
+                <p className="mt-2 text-base text-[var(--belajar-quiet,#5c6b73)]">
+                  Orang dewasa dapat mencatat observasi atau evaluasi di bawah,
+                  lalu mengakhiri sesi.
+                </p>
+              </div>
+            ) : null}
+
+            <p className="text-sm font-semibold tracking-wide text-[var(--belajar-quiet,#5c6b73)] uppercase">
+              Untuk orang dewasa
+            </p>
+
+            <div className="flex flex-col gap-3 text-base sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <Link
+                href="/dashboard/sesi"
+                className="inline-flex min-h-11 items-center text-[var(--belajar-quiet,#5c6b73)] underline underline-offset-2 hover:text-[var(--belajar-accent,#3d7c6b)]"
+              >
+                Kembali ke dasbor
+              </Link>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+                {!ended ? (
+                  <ChangeStoryDialog
+                    studentId={studentId}
+                    currentStoryId={session.story.id}
+                    stories={session.availableStories ?? []}
+                  />
+                ) : null}
+                {!ended ? (
                   <button
                     type="button"
-                    onClick={goNext}
-                    className="inline-flex min-h-9 sm:min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] px-3 py-1.5 text-xs sm:text-sm font-semibold text-[var(--belajar-ink,#1f2933)] hover:bg-[var(--belajar-accent-soft,#e6f2ee)] cursor-pointer"
+                    onClick={onEndSession}
+                    disabled={pending}
+                    className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] px-4 font-semibold text-[var(--belajar-quiet,#5c6b73)] hover:bg-[var(--belajar-accent-soft,#e6f2ee)] disabled:opacity-50 sm:w-auto"
                   >
-                    <span>Halaman Berikutnya</span>
-                    <ChevronRight className="size-4 shrink-0" aria-hidden />
+                    {pending ? "Mengakhiri…" : "Akhiri sesi"}
                   </button>
                 ) : null}
               </div>
             </div>
+
+            {error ? (
+              <p className="text-center text-[#9b2c2c]" role="alert">
+                {error}
+              </p>
+            ) : null}
+
+            <ObservationPanel
+              sessionId={session.id}
+              studentId={studentId}
+              studentName={selectedStudentName}
+              observations={session.observations}
+              disabled={ended}
+            />
+            <EvaluationPanel
+              sessionId={session.id}
+              studentId={studentId}
+              studentName={selectedStudentName}
+              disabled={ended}
+            />
           </div>
         </section>
       ) : null}
-
-      {/* SCREEN 3: Layar Orang Dewasa */}
-      <section
-        ref={adultRef}
-        aria-label="Untuk orang dewasa"
-        className="belajar-snap-page min-h-dvh flex flex-col p-4 sm:p-6 md:p-8 lg:p-10 bg-[var(--belajar-ground)] overflow-y-auto"
-      >
-        <div className="mx-auto w-full max-w-4xl flex flex-col gap-4 pb-12">
-          <div className="flex justify-start">
-            <button
-              type="button"
-              onClick={scrollToStory}
-              className="inline-flex min-h-9 sm:min-h-10 items-center justify-center gap-1.5 rounded-lg border border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] px-3 py-1.5 text-xs sm:text-sm font-semibold text-[var(--belajar-quiet,#5c6b73)] hover:bg-[var(--belajar-accent-soft,#e6f2ee)] hover:text-[var(--belajar-accent,#3d7c6b)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)]"
-            >
-              <span aria-hidden>↑</span>
-              <span>Kembali ke cerita</span>
-            </button>
-          </div>
-
-          {readingDone ? (
-            <div
-              className="belajar-page-card p-5 text-center sm:p-6"
-              role="status"
-            >
-              <p className="text-xl font-semibold text-[var(--belajar-ink,#1f2933)] sm:text-2xl">
-                Cerita selesai. Terima kasih sudah membaca bersama.
-              </p>
-              <p className="mt-2 text-base text-[var(--belajar-quiet,#5c6b73)]">
-                Orang dewasa dapat mencatat observasi atau evaluasi di bawah, lalu
-                mengakhiri sesi.
-              </p>
-            </div>
-          ) : null}
-
-          <p className="text-sm font-semibold tracking-wide text-[var(--belajar-quiet,#5c6b73)] uppercase">
-            Untuk orang dewasa
-          </p>
-
-          <div className="flex flex-col gap-3 text-base sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <Link
-              href="/dashboard/sesi"
-              className="inline-flex min-h-11 items-center text-[var(--belajar-quiet,#5c6b73)] underline underline-offset-2 hover:text-[var(--belajar-accent,#3d7c6b)]"
-            >
-              Kembali ke dasbor
-            </Link>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-              {!ended ? (
-                <ChangeStoryDialog
-                  studentId={studentId}
-                  currentStoryId={session.story.id}
-                  stories={session.availableStories ?? []}
-                />
-              ) : null}
-              {!ended ? (
-                <button
-                  type="button"
-                  onClick={onEndSession}
-                  disabled={pending}
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-page,#fff)] px-4 font-semibold text-[var(--belajar-quiet,#5c6b73)] hover:bg-[var(--belajar-accent-soft,#e6f2ee)] disabled:opacity-50 sm:w-auto"
-                >
-                  {pending ? "Mengakhiri…" : "Akhiri sesi"}
-                </button>
-              ) : null}
-            </div>
-          </div>
-
-          {error ? (
-            <p className="text-center text-[#9b2c2c]" role="alert">
-              {error}
-            </p>
-          ) : null}
-
-          <ObservationPanel
-            sessionId={session.id}
-            studentId={studentId}
-            studentName={selectedStudentName}
-            observations={session.observations}
-            disabled={ended}
-          />
-
-          <EvaluationPanel
-            sessionId={session.id}
-            studentId={studentId}
-            studentName={selectedStudentName}
-            disabled={ended}
-          />
-        </div>
-      </section>
     </main>
   );
 }

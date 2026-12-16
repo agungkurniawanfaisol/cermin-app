@@ -319,43 +319,49 @@ describe("getSessionForReader personalized image prioritization", () => {
       storyId: storyId,
       startedAt: new Date(),
       endedAt: null,
+      currentPageIndex: 0,
+      currentCategoryId: null,
+      phase: "DOMAIN",
       ledByUserId: "terapis-1",
       student: { id: studentIdA, initials: "ALY", displayName: "Alya" },
       story: {
         id: storyId,
         title: "Giliran Bermain",
+        categoryId: "cat-1",
         category: { name: "Bergiliran" },
         pages: [
           {
             id: pageId,
             sortOrder: 1,
+            title: "",
             bodyText: "Hari ini aku bermain bersama teman.",
-            media: [
-              {
-                id: sharedImgId,
-                kind: MediaKind.IMAGE,
-                altText: "Foto umum bersama",
-                sortOrder: 1,
-                studentId: null,
-                storageKey: "shared-key",
-                storageBucket: "cermin-media",
-              },
-              {
-                id: personalizedImgId,
-                kind: MediaKind.IMAGE,
-                altText: "Foto Alya",
-                sortOrder: 2,
-                studentId: studentIdA,
-                storageKey: "alya-key",
-                storageBucket: "cermin-media",
-              },
-            ],
-            mcq: null,
           },
         ],
       },
       observations: [],
     });
+    mediaAssetFindMany.mockResolvedValue([
+      {
+        id: sharedImgId,
+        pageId,
+        kind: MediaKind.IMAGE,
+        altText: "Foto umum bersama",
+        sortOrder: 1,
+        studentId: null,
+        storageKey: "shared-key",
+        storageBucket: "cermin-media",
+      },
+      {
+        id: personalizedImgId,
+        pageId,
+        kind: MediaKind.IMAGE,
+        altText: "Foto Alya",
+        sortOrder: 2,
+        studentId: studentIdA,
+        storageKey: "alya-key",
+        storageBucket: "cermin-media",
+      },
+    ]);
     sessionObservationFindMany.mockResolvedValue([]);
 
     userPreferenceFindUnique.mockResolvedValue({
@@ -364,9 +370,6 @@ describe("getSessionForReader personalized image prioritization", () => {
     });
 
     assertCanReadSession.mockResolvedValue(undefined);
-    listActiveStudentsForSessionMock.mockResolvedValue([
-      { id: studentIdA, initials: "ALY", displayName: "Alya" },
-    ]);
 
     const session = await getSessionForReader(sessionId);
     expect(session.story.categoryName).toBe("Bergiliran");
@@ -413,43 +416,49 @@ describe("getSessionForReader personalized image prioritization", () => {
       storyId: storyId,
       startedAt: new Date(),
       endedAt: null,
+      currentPageIndex: 0,
+      currentCategoryId: null,
+      phase: "DOMAIN",
       ledByUserId: "terapis-1",
       student: { id: studentIdA, initials: "ALY", displayName: "Alya" },
       story: {
         id: storyId,
         title: "Giliran Bermain",
+        categoryId: "cat-1",
         category: { name: "Bergiliran" },
         pages: [
           {
             id: pageId,
             sortOrder: 1,
+            title: "",
             bodyText: "Hari ini aku bermain bersama teman.",
-            media: [
-              {
-                id: sharedImgId,
-                kind: MediaKind.IMAGE,
-                altText: "Foto umum bersama",
-                sortOrder: 1,
-                studentId: null,
-                storageKey: "shared-key",
-                storageBucket: "cermin-media",
-              },
-              {
-                id: "other-student-photo",
-                kind: MediaKind.IMAGE,
-                altText: "Foto Budi",
-                sortOrder: 2,
-                studentId: otherStudentId,
-                storageKey: "budi-key",
-                storageBucket: "cermin-media",
-              },
-            ],
-            mcq: null,
           },
         ],
       },
       observations: [],
     });
+    mediaAssetFindMany.mockResolvedValue([
+      {
+        id: sharedImgId,
+        pageId,
+        kind: MediaKind.IMAGE,
+        altText: "Foto umum bersama",
+        sortOrder: 1,
+        studentId: null,
+        storageKey: "shared-key",
+        storageBucket: "cermin-media",
+      },
+      {
+        id: "other-student-photo",
+        pageId,
+        kind: MediaKind.IMAGE,
+        altText: "Foto Budi",
+        sortOrder: 2,
+        studentId: otherStudentId,
+        storageKey: "budi-key",
+        storageBucket: "cermin-media",
+      },
+    ]);
     sessionObservationFindMany.mockResolvedValue([]);
 
     userPreferenceFindUnique.mockResolvedValue({
@@ -458,9 +467,6 @@ describe("getSessionForReader personalized image prioritization", () => {
     });
 
     assertCanReadSession.mockResolvedValue(undefined);
-    listActiveStudentsForSessionMock.mockResolvedValue([
-      { id: studentIdA, initials: "ALY", displayName: "Alya" },
-    ]);
 
     const session = await getSessionForReader(sessionId);
     expect(session.story.categoryName).toBe("Bergiliran");
@@ -499,43 +505,45 @@ describe("getSessionForReader personalized image prioritization", () => {
       storyId: storyId,
       startedAt: new Date(),
       endedAt: null,
+      currentPageIndex: 0,
+      currentCategoryId: null,
+      phase: "DOMAIN",
       ledByUserId: "terapis-1",
       student: { id: studentIdA, initials: "ALY", displayName: "Alya" },
       story: {
         id: storyId,
         title: "Giliran Bermain",
+        categoryId: "cat-1",
         category: { name: "Bergiliran" },
         pages: [
           {
             id: pageId,
             sortOrder: 1,
+            title: "",
             bodyText: "Hari ini aku bermain bersama teman.",
-            media: [
-              {
-                id: sharedImgId,
-                kind: MediaKind.IMAGE,
-                altText: "Foto umum bersama",
-                sortOrder: 1,
-                studentId: null,
-                storageKey: "shared-key",
-                storageBucket: "cermin-media",
-              },
-            ],
-            mcq: null,
           },
         ],
       },
       observations: [],
     });
+    mediaAssetFindMany.mockResolvedValue([
+      {
+        id: sharedImgId,
+        pageId,
+        kind: MediaKind.IMAGE,
+        altText: "Foto umum bersama",
+        sortOrder: 1,
+        studentId: null,
+        storageKey: "shared-key",
+        storageBucket: "cermin-media",
+      },
+    ]);
     sessionObservationFindMany.mockResolvedValue([]);
     userPreferenceFindUnique.mockResolvedValue({
       textSize: "MD",
       audioEnabled: true,
     });
     assertCanReadSession.mockResolvedValue(undefined);
-    listActiveStudentsForSessionMock.mockResolvedValue([
-      { id: studentIdA, initials: "ALY", displayName: "Alya" },
-    ]);
 
     const session = await getSessionForReader(sessionId);
     expect(session.story.categoryName).toBe("Bergiliran");

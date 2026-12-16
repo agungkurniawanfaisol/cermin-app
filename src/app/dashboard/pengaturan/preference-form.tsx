@@ -23,11 +23,14 @@ const SAMPLE_STORY =
 type PreferenceFormProps = {
   initialTextSize: (typeof SIZES)[number];
   initialAudioEnabled: boolean;
+  /** Hanya ukuran font (tanpa audio / catatan gerakan). */
+  fontOnly?: boolean;
 };
 
 export function PreferenceForm({
   initialTextSize,
   initialAudioEnabled,
+  fontOnly = false,
 }: PreferenceFormProps) {
   const textGroupId = useId();
   const audioId = useId();
@@ -43,8 +46,9 @@ export function PreferenceForm({
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  const dirty =
-    textSize !== savedTextSize || audioEnabled !== savedAudioEnabled;
+  const dirty = fontOnly
+    ? textSize !== savedTextSize
+    : textSize !== savedTextSize || audioEnabled !== savedAudioEnabled;
 
   useEffect(() => {
     if (!saved) return;
@@ -161,107 +165,111 @@ export function PreferenceForm({
         </div>
       </section>
 
-      <section
-        aria-labelledby={`${audioId}-heading`}
-        className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4 sm:p-6"
-      >
-        <div className="flex items-start gap-3">
-          <span
-            className="mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft,#e6f2ee)] text-[var(--cermin-accent,#3d7c6b)]"
-            aria-hidden
+      {fontOnly ? null : (
+        <>
+          <section
+            aria-labelledby={`${audioId}-heading`}
+            className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4 sm:p-6"
           >
-            {audioEnabled ? (
-              <Volume2 className="size-5" />
-            ) : (
-              <VolumeX className="size-5" />
-            )}
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2
-              id={`${audioId}-heading`}
-              className="text-lg font-semibold text-[var(--text,#1f2933)]"
-            >
-              Audio di mode belajar
-            </h2>
-            <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
-              Audio tidak pernah diputar otomatis. Anak atau pendamping menekan
-              tombol putar bila dibutuhkan.
-            </p>
-          </div>
-        </div>
+            <div className="flex items-start gap-3">
+              <span
+                className="mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft,#e6f2ee)] text-[var(--cermin-accent,#3d7c6b)]"
+                aria-hidden
+              >
+                {audioEnabled ? (
+                  <Volume2 className="size-5" />
+                ) : (
+                  <VolumeX className="size-5" />
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2
+                  id={`${audioId}-heading`}
+                  className="text-lg font-semibold text-[var(--text,#1f2933)]"
+                >
+                  Audio di mode belajar
+                </h2>
+                <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
+                  Audio tidak pernah diputar otomatis. Anak atau pendamping
+                  menekan tombol putar bila dibutuhkan.
+                </p>
+              </div>
+            </div>
 
-        <button
-          type="button"
-          role="switch"
-          aria-checked={audioEnabled}
-          aria-labelledby={`${audioId}-heading`}
-          onClick={() => {
-            setAudioEnabled((v) => !v);
-            setSaved(false);
-            setError(null);
-          }}
-          className={cn(
-            "mt-5 flex w-full min-h-11 cursor-pointer items-center justify-between gap-4 rounded-lg border px-4 py-3 text-left transition-colors duration-200",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2",
-            audioEnabled
-              ? "border-[var(--cermin-accent,#3d7c6b)] bg-[var(--accent-soft,#e6f2ee)]"
-              : "border-[var(--cermin-border,#d9e2ec)] bg-white hover:bg-[var(--bg,#f7f4ef)]",
-          )}
-        >
-          <span className="text-sm font-medium text-[var(--text,#1f2933)]">
-            {audioEnabled
-              ? "Tombol putar audio ditampilkan"
-              : "Tombol putar audio disembunyikan"}
-          </span>
-          <span
-            className={cn(
-              "relative inline-flex h-7 w-12 shrink-0 rounded-full transition-colors duration-200 motion-reduce:transition-none",
-              audioEnabled
-                ? "bg-[var(--cermin-accent,#3d7c6b)]"
-                : "bg-[var(--cermin-border,#d9e2ec)]",
-            )}
-            aria-hidden
-          >
-            <span
+            <button
+              type="button"
+              role="switch"
+              aria-checked={audioEnabled}
+              aria-labelledby={`${audioId}-heading`}
+              onClick={() => {
+                setAudioEnabled((v) => !v);
+                setSaved(false);
+                setError(null);
+              }}
               className={cn(
-                "absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow-sm transition-transform duration-200 motion-reduce:transition-none",
-                audioEnabled && "translate-x-5",
+                "mt-5 flex w-full min-h-11 cursor-pointer items-center justify-between gap-4 rounded-lg border px-4 py-3 text-left transition-colors duration-200",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2",
+                audioEnabled
+                  ? "border-[var(--cermin-accent,#3d7c6b)] bg-[var(--accent-soft,#e6f2ee)]"
+                  : "border-[var(--cermin-border,#d9e2ec)] bg-white hover:bg-[var(--bg,#f7f4ef)]",
               )}
-            />
-          </span>
-        </button>
-      </section>
-
-      <section
-        className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4 sm:p-6"
-        aria-labelledby="motion-pref-heading"
-      >
-        <div className="flex items-start gap-3">
-          <span
-            className="mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft,#e6f2ee)] text-[var(--cermin-accent,#3d7c6b)]"
-            aria-hidden
-          >
-            <Accessibility className="size-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2
-              id="motion-pref-heading"
-              className="text-lg font-semibold text-[var(--text,#1f2933)]"
             >
-              Gerakan dan ketenangan
-            </h2>
-            <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
-              CERMIN memakai latar terang, aksen tenang, tanpa confetti atau
-              flash. Jika perangkat Anda mengaktifkan{" "}
-              <span className="font-medium text-[var(--text,#1f2933)]">
-                kurangi gerakan
-              </span>{" "}
-              (preferensi aksesibilitas sistem), animasi di mode belajar dan
-              dasbor dikurangi otomatis — tidak perlu diatur di sini.
-            </p>
-          </div>
-        </div>
-      </section>
+              <span className="text-sm font-medium text-[var(--text,#1f2933)]">
+                {audioEnabled
+                  ? "Tombol putar audio ditampilkan"
+                  : "Tombol putar audio disembunyikan"}
+              </span>
+              <span
+                className={cn(
+                  "relative inline-flex h-7 w-12 shrink-0 rounded-full transition-colors duration-200 motion-reduce:transition-none",
+                  audioEnabled
+                    ? "bg-[var(--cermin-accent,#3d7c6b)]"
+                    : "bg-[var(--cermin-border,#d9e2ec)]",
+                )}
+                aria-hidden
+              >
+                <span
+                  className={cn(
+                    "absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow-sm transition-transform duration-200 motion-reduce:transition-none",
+                    audioEnabled && "translate-x-5",
+                  )}
+                />
+              </span>
+            </button>
+          </section>
+
+          <section
+            className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4 sm:p-6"
+            aria-labelledby="motion-pref-heading"
+          >
+            <div className="flex items-start gap-3">
+              <span
+                className="mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft,#e6f2ee)] text-[var(--cermin-accent,#3d7c6b)]"
+                aria-hidden
+              >
+                <Accessibility className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2
+                  id="motion-pref-heading"
+                  className="text-lg font-semibold text-[var(--text,#1f2933)]"
+                >
+                  Gerakan dan ketenangan
+                </h2>
+                <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
+                  CERMIN memakai latar terang, aksen tenang, tanpa confetti atau
+                  flash. Jika perangkat Anda mengaktifkan{" "}
+                  <span className="font-medium text-[var(--text,#1f2933)]">
+                    kurangi gerakan
+                  </span>{" "}
+                  (preferensi aksesibilitas sistem), animasi di mode belajar dan
+                  dasbor dikurangi otomatis — tidak perlu diatur di sini.
+                </p>
+              </div>
+            </div>
+          </section>
+        </>
+      )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-h-5" aria-live="polite">

@@ -362,6 +362,10 @@ export async function upsertSessionMcqResponse(
 
     await ensureSessionStudent(user, session, studentId);
 
+    if (!session.storyId) {
+      return { ok: false, error: "Sesi belum punya cerita aktif" };
+    }
+
     const mcq = await prisma.pageMcq.findFirst({
       where: {
         id: pageMcqId,
@@ -426,6 +430,8 @@ export async function listSessionMcqSummary(
   if (user.role !== "ADMIN" && session.ledByUserId !== user.id) {
     await assertCanAccessStudent(user, session.studentId);
   }
+
+  if (!session.storyId) return [];
 
   const mcqs = await prisma.pageMcq.findMany({
     where: { page: { storyId: session.storyId } },

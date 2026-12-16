@@ -44,7 +44,7 @@ export function DashboardSidebar({ navItems, role, branding }: Props) {
   return (
     <aside
       className={cn(
-        "dashboard-chrome-sidebar sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-[var(--cermin-border,#d9e2ec)] bg-white/95 transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex",
+        "dashboard-chrome-sidebar hidden h-full shrink-0 flex-col border-r border-[var(--cermin-border,#d9e2ec)] bg-white transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex",
         collapsed ? "w-[4.5rem]" : "w-60",
       )}
       aria-label="Menu utama"
@@ -127,7 +127,7 @@ export function DashboardSidebar({ navItems, role, branding }: Props) {
 export function DashboardSidebarFallback() {
   return (
     <aside
-      className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-[var(--cermin-border,#d9e2ec)] bg-white/95 lg:flex"
+      className="hidden h-full w-60 shrink-0 flex-col border-r border-[var(--cermin-border,#d9e2ec)] bg-white lg:flex"
       aria-hidden
     >
       <div className="flex h-14 items-center px-3">

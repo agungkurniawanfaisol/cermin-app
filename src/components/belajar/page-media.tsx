@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
 
 type MediaRef = {
   id: string;
@@ -20,12 +21,25 @@ async function fetchMediaUrl(mediaId: string): Promise<string> {
 type ImageVariant = "portrait" | "story";
 
 const IMAGE_SIZE: Record<ImageVariant, string> = {
-  /* Portrait isi hampir 1 layar di portrait; di landscape menyesuaikan kontainer (max-h-full) */
+  /* Kiri: isi kontainer setinggi mungkin */
   portrait:
-    "mx-auto h-auto max-h-[min(68dvh,34rem)] w-full object-contain sm:max-h-[min(72dvh,36rem)] landscape:max-h-full landscape:max-w-full landscape:h-auto landscape:w-auto",
+    "mx-auto h-full max-h-full w-full object-contain landscape:h-full landscape:max-h-full landscape:w-full",
   story:
-    "mx-auto max-h-[min(40dvh,18rem)] w-full object-contain sm:max-h-[min(48dvh,22rem)] landscape:max-h-[min(28dvh,12rem)]",
+    "mx-auto max-h-[min(36dvh,16rem)] w-full object-contain sm:max-h-[min(42dvh,18rem)] landscape:max-h-[min(28dvh,12rem)]",
 };
+
+function formatClock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${r.toString().padStart(2, "0")}`;
+}
+
+/** Perkiraan durasi TTS (karakter / kecepatan bicara). */
+function estimateSpeechSeconds(text: string, rate: number): number {
+  const charsPerSec = 14 * Math.max(0.5, rate);
+  return Math.max(1, Math.round(text.length / charsPerSec));
+}
 
 export function PageImage({
   image,
@@ -96,31 +110,14 @@ export function PageImage({
   );
 }
 
-const SOUND_BAR_COUNT = 5;
-
-function SoundWaveGraphic({ playing }: { playing: boolean }) {
-  return (
-    <div
-      className={
-        playing
-          ? "belajar-sound-viz belajar-sound-viz--playing"
-          : "belajar-sound-viz belajar-sound-viz--idle"
-      }
-      aria-hidden
-    >
-      {Array.from({ length: SOUND_BAR_COUNT }, (_, i) => (
-        <span key={i} className="belajar-sound-viz__bar" />
-      ))}
-    </div>
-  );
-}
-
 export function PageAudioButton({ audio }: { audio: MediaRef }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [url, setUrl] = useState<string | null>(audio.url ?? null);
   const [loading, setLoading] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [duration, setDuration] = useState(0);
 
   useEffect(() => {
     if (audio.url) {
@@ -135,6 +132,19 @@ export function PageAudioButton({ audio }: { audio: MediaRef }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => {
+      const el = audioRef.current;
+      if (!el) return;
+      setElapsed(el.currentTime || 0);
+      if (Number.isFinite(el.duration) && el.duration > 0) {
+        setDuration(el.duration);
+      }
+    }, 200);
+    return () => window.clearInterval(id);
+  }, [playing]);
+
   async function onPlayClick() {
     setError(null);
     setLoading(true);
@@ -148,9 +158,17 @@ export function PageAudioButton({ audio }: { audio: MediaRef }) {
       if (!audioRef.current || audioRef.current.src !== signed) {
         audioRef.current?.pause();
         const el = new Audio(signed);
-        el.preload = "none";
-        el.addEventListener("ended", () => setPlaying(false));
+        el.preload = "metadata";
+        el.addEventListener("ended", () => {
+          setPlaying(false);
+          setElapsed(el.duration || 0);
+        });
         el.addEventListener("pause", () => setPlaying(false));
+        el.addEventListener("loadedmetadata", () => {
+          if (Number.isFinite(el.duration) && el.duration > 0) {
+            setDuration(el.duration);
+          }
+        });
         audioRef.current = el;
       }
 
@@ -190,7 +208,7 @@ export function PageAudioButton({ audio }: { audio: MediaRef }) {
       : "Putar suara";
 
   return (
-    <div className="mx-auto flex w-full max-w-[14rem] flex-col items-center gap-1.5">
+    <div className="flex flex-col items-center gap-0.5">
       <button
         type="button"
         onClick={() => {
@@ -202,23 +220,26 @@ export function PageAudioButton({ audio }: { audio: MediaRef }) {
         aria-label={label}
         className={
           playing
-            ? "group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent-soft,#e6f2ee)] px-3 py-2 text-[var(--belajar-accent,#3d7c6b)] transition-colors hover:bg-[color-mix(in_srgb,var(--belajar-accent-soft,#e6f2ee)_85%,white)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] disabled:opacity-60"
-            : "group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent,#3d7c6b)] px-3 py-2 text-white transition-colors hover:bg-[#34695b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] disabled:opacity-60"
+            ? "inline-flex size-11 items-center justify-center rounded-xl border border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent-soft,#e6f2ee)] text-[var(--belajar-accent,#3d7c6b)] transition-colors hover:bg-[color-mix(in_srgb,var(--belajar-accent-soft,#e6f2ee)_85%,white)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] disabled:opacity-60"
+            : "inline-flex size-11 items-center justify-center rounded-xl border border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent,#3d7c6b)] text-white transition-colors hover:bg-[#34695b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] disabled:opacity-60"
         }
       >
-        <SoundWaveGraphic playing={playing} />
-        <span
-          className={
-            playing
-              ? "text-sm font-medium text-[var(--belajar-ink,#1f2933)]"
-              : "text-sm font-medium text-white"
-          }
-          role="status"
-          aria-live="polite"
-        >
+        {playing ? (
+          <Pause className="size-5 fill-current" aria-hidden />
+        ) : (
+          <Play className="size-5 fill-current" aria-hidden />
+        )}
+        <span className="sr-only" role="status" aria-live="polite">
           {label}
         </span>
       </button>
+      <p
+        className="text-[11px] font-medium tabular-nums text-[var(--belajar-quiet,#5c6b73)]"
+        aria-live="polite"
+      >
+        {formatClock(elapsed)}
+        {duration > 0 ? ` / ${formatClock(duration)}` : null}
+      </p>
       {error ? (
         <p className="text-center text-sm text-[#9b1c1c]" role="alert">
           {error}
@@ -231,19 +252,22 @@ export function PageAudioButton({ audio }: { audio: MediaRef }) {
 export function PageSpeechButton({
   title,
   bodyText,
+  iconOnly = false,
 }: {
   title?: string | null;
   bodyText: string;
+  iconOnly?: boolean;
 }) {
+  const SPEECH_RATE = 0.9;
   const [playing, setPlaying] = useState(false);
-  const [supported] = useState(
-    () => typeof window !== "undefined" && "speechSynthesis" in window,
-  );
   const [error, setError] = useState<string | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const startedAtRef = useRef<number | null>(null);
 
   const cleanTitle = (title ?? "").trim();
   const cleanBody = (bodyText ?? "").trim();
   const textToSpeak = cleanTitle ? `${cleanTitle}. ${cleanBody}` : cleanBody;
+  const totalEst = estimateSpeechSeconds(textToSpeak, SPEECH_RATE);
 
   // Hentikan suara jika berpindah halaman atau komponen di-unmount
   useEffect(() => {
@@ -254,6 +278,20 @@ export function PageSpeechButton({
     };
   }, [cleanTitle, cleanBody]);
 
+  useEffect(() => {
+    if (!playing) {
+      startedAtRef.current = null;
+      return;
+    }
+    startedAtRef.current = Date.now();
+    setElapsed(0);
+    const id = window.setInterval(() => {
+      if (!startedAtRef.current) return;
+      setElapsed((Date.now() - startedAtRef.current) / 1000);
+    }, 200);
+    return () => window.clearInterval(id);
+  }, [playing, textToSpeak]);
+
   function stopSpeech() {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
@@ -262,7 +300,7 @@ export function PageSpeechButton({
   }
 
   function startSpeech() {
-    if (!supported || typeof window === "undefined" || !("speechSynthesis" in window)) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       setError("Fitur suara tidak didukung browser ini");
       return;
     }
@@ -275,7 +313,7 @@ export function PageSpeechButton({
 
     const utterance = new SpeechSynthesisUtterance(textToSpeak);
     utterance.lang = "id-ID";
-    utterance.rate = 0.9; // Kecepatan tenang dan jelas untuk anak
+    utterance.rate = SPEECH_RATE;
     utterance.pitch = 1.0;
 
     const voices = window.speechSynthesis.getVoices();
@@ -292,6 +330,7 @@ export function PageSpeechButton({
 
     utterance.onend = () => {
       setPlaying(false);
+      setElapsed(totalEst);
     };
 
     utterance.onerror = (e) => {
@@ -305,12 +344,24 @@ export function PageSpeechButton({
     setPlaying(true);
   }
 
-  if (!supported) return null;
-
-  const label = playing ? "Hentikan suara" : "Putar suara";
+  const label = playing ? "Jeda suara" : "Putar suara";
+  const shownElapsed = Math.min(elapsed, totalEst);
+  const btnClass = playing
+    ? iconOnly
+      ? "inline-flex size-11 items-center justify-center rounded-xl border border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent-soft,#e6f2ee)] text-[var(--belajar-accent,#3d7c6b)] transition-colors hover:bg-[color-mix(in_srgb,var(--belajar-accent-soft,#e6f2ee)_85%,white)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)]"
+      : "group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent-soft,#e6f2ee)] px-3 py-2 text-[var(--belajar-accent,#3d7c6b)] transition-colors hover:bg-[color-mix(in_srgb,var(--belajar-accent-soft,#e6f2ee)_85%,white)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)]"
+    : iconOnly
+      ? "inline-flex size-11 items-center justify-center rounded-xl border border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent,#3d7c6b)] text-white transition-colors hover:bg-[#34695b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)]"
+      : "group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent,#3d7c6b)] px-3 py-2 text-white transition-colors hover:bg-[#34695b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)]";
 
   return (
-    <div className="mx-auto flex w-full max-w-[14rem] flex-col items-center gap-1.5">
+    <div
+      className={
+        iconOnly
+          ? "flex flex-col items-center gap-0.5"
+          : "mx-auto flex w-full max-w-[14rem] flex-col items-center gap-1.5"
+      }
+    >
       <button
         type="button"
         onClick={() => {
@@ -319,25 +370,37 @@ export function PageSpeechButton({
         }}
         aria-pressed={playing}
         aria-label={label}
-        className={
-          playing
-            ? "group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent-soft,#e6f2ee)] px-3 py-2 text-[var(--belajar-accent,#3d7c6b)] transition-colors hover:bg-[color-mix(in_srgb,var(--belajar-accent-soft,#e6f2ee)_85%,white)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] disabled:opacity-60"
-            : "group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--belajar-accent,#3d7c6b)] bg-[var(--belajar-accent,#3d7c6b)] px-3 py-2 text-white transition-colors hover:bg-[#34695b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--belajar-focus,#0b6e4f)] disabled:opacity-60"
-        }
+        className={btnClass}
       >
-        <SoundWaveGraphic playing={playing} />
-        <span
-          className={
-            playing
-              ? "text-sm font-medium text-[var(--belajar-ink,#1f2933)]"
-              : "text-sm font-medium text-white"
-          }
-          role="status"
-          aria-live="polite"
-        >
-          {label}
-        </span>
+        {playing ? (
+          <Pause className="size-5 fill-current" aria-hidden />
+        ) : (
+          <Play className="size-5 fill-current" aria-hidden />
+        )}
+        {iconOnly ? (
+          <span className="sr-only" role="status" aria-live="polite">
+            {label}
+          </span>
+        ) : (
+          <span
+            className={
+              playing
+                ? "text-sm font-medium text-[var(--belajar-ink,#1f2933)]"
+                : "text-sm font-medium text-white"
+            }
+            role="status"
+            aria-live="polite"
+          >
+            {label}
+          </span>
+        )}
       </button>
+      <p
+        className="text-[11px] font-medium tabular-nums text-[var(--belajar-quiet,#5c6b73)]"
+        aria-live="polite"
+      >
+        {formatClock(shownElapsed)} / {formatClock(totalEst)}
+      </p>
       {error ? (
         <p className="text-center text-sm text-[#9b1c1c]" role="alert">
           {error}
@@ -352,19 +415,29 @@ export function PageAudioDock({
   title,
   bodyText,
   audios,
+  iconOnly = false,
 }: {
   title?: string | null;
   bodyText?: string;
   audios?: MediaRef[];
+  iconOnly?: boolean;
 }) {
   if (title || bodyText) {
     return (
       <div
-        className="mx-auto flex w-full max-w-sm flex-col items-center gap-2 px-2 pt-1.5 pb-0.5"
+        className={
+          iconOnly
+            ? "flex items-center justify-center"
+            : "mx-auto flex w-full max-w-sm flex-col items-center gap-2 px-2 pt-1.5 pb-0.5"
+        }
         role="group"
         aria-label="Suara cerita"
       >
-        <PageSpeechButton title={title} bodyText={bodyText ?? ""} />
+        <PageSpeechButton
+          title={title}
+          bodyText={bodyText ?? ""}
+          iconOnly={iconOnly}
+        />
       </div>
     );
   }
@@ -372,7 +445,11 @@ export function PageAudioDock({
   if (audios && audios.length > 0) {
     return (
       <div
-        className="mx-auto flex w-full max-w-sm flex-col items-center gap-2 px-2 pt-1.5 pb-0.5"
+        className={
+          iconOnly
+            ? "flex items-center justify-center gap-2"
+            : "mx-auto flex w-full max-w-sm flex-col items-center gap-2 px-2 pt-1.5 pb-0.5"
+        }
         role="group"
         aria-label="Suara cerita"
       >

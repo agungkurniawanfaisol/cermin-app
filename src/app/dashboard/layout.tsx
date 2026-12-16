@@ -59,15 +59,17 @@ async function DashboardHeader() {
  */
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-full bg-[var(--bg,#f7f4ef)] lg:flex">
+    <div className="flex h-dvh max-h-dvh overflow-hidden bg-[var(--bg,#f7f4ef)]">
       <Suspense fallback={<DashboardSidebarFallback />}>
         <DashboardAside />
       </Suspense>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Suspense fallback={<DashboardTopBarFallback />}>
           <DashboardHeader />
         </Suspense>
-        {children}
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+          {children}
+        </div>
       </div>
     </div>
   );

@@ -506,28 +506,84 @@ async function ensureUser(spec: SeedUser): Promise<{ id: string; email: string }
   return { id: existing.id, email: existing.email };
 }
 
-async function ensureCategories(): Promise<Map<string, string>> {
-  const activeCategories = [
-    {
-      name: "Bergiliran",
-      description: "Antri dan bergiliran saat bermain bersama teman sebaya",
-      sortOrder: 1,
-      isActive: true,
-    },
-    {
-      name: "Menerima Kemenangan dan Kekalahan",
-      description: "Mengelola emosi dan merespons hasil permainan secara positif",
-      sortOrder: 2,
-      isActive: true,
-    },
-  ];
+/** 8 domain aktif — 1 cerita PUBLISHED per domain (≥4 halaman). */
+const DOMAIN_SEEDS = [
+  {
+    name: "Bergiliran",
+    description: "Antri dan bergiliran saat bermain bersama teman",
+    sortOrder: 1,
+  },
+  {
+    name: "Menerima Kemenangan dan Kekalahan",
+    description: "Merespons hasil permainan dengan tenang",
+    sortOrder: 2,
+  },
+  {
+    name: "Mengelola Emosi",
+    description: "Mengenali dan menenangkan perasaan marah atau sedih",
+    sortOrder: 3,
+  },
+  {
+    name: "Berkomunikasi dengan Teman",
+    description: "Menyapa, meminta, dan berbicara dengan jelas",
+    sortOrder: 4,
+  },
+  {
+    name: "Meminta Bantuan",
+    description: "Berani meminta tolong saat merasa kesulitan",
+    sortOrder: 5,
+  },
+  {
+    name: "Menunggu dengan Tenang",
+    description: "Menunggu giliran atau waktu tanpa gelisah berlebih",
+    sortOrder: 6,
+  },
+  {
+    name: "Kebersihan Diri",
+    description: "Rutinitas mencuci tangan dan merawat diri",
+    sortOrder: 7,
+  },
+  {
+    name: "Perubahan Rutinitas",
+    description: "Menghadapi perubahan jadwal atau tempat dengan tenang",
+    sortOrder: 8,
+  },
+] as const;
 
+/**
+ * Hapus konten sesi/cerita/asesmen. Pertahankan murid, user, assignment, parent link.
+ */
+async function wipeExceptStudents() {
+  console.log("Wipe (kecuali murid / user / assignment / parent link)…");
+  // Anak FK dulu
+  await prisma.sessionAssessmentResponse.deleteMany({});
+  await prisma.sessionDomainProgress.deleteMany({});
+  await prisma.sessionMcqResponse.deleteMany({});
+  await prisma.sessionObservation.deleteMany({});
+  await prisma.learningSession.deleteMany({});
+  await prisma.pageMcqChoice.deleteMany({});
+  await prisma.pageMcq.deleteMany({});
+  await prisma.mediaAsset.deleteMany({});
+  await prisma.storyPage.deleteMany({});
+  await prisma.storyVersion.deleteMany({});
+  await prisma.story.deleteMany({});
+  await prisma.assessmentChoice.deleteMany({});
+  await prisma.assessmentQuestion.deleteMany({});
+  await prisma.storyCategory.deleteMany({});
+  await prisma.auditLog.deleteMany({});
+  await prisma.inviteToken.deleteMany({});
+  console.log("  wipe selesai");
+}
+
+async function ensureCategories(): Promise<Map<string, string>> {
   const map = new Map<string, string>();
-  for (const c of activeCategories) {
+  for (const c of DOMAIN_SEEDS) {
     let row = await prisma.storyCategory.findFirst({ where: { name: c.name } });
     if (!row) {
-      row = await prisma.storyCategory.create({ data: c });
-      console.log("  + category", c.name);
+      row = await prisma.storyCategory.create({
+        data: { ...c, isActive: true },
+      });
+      console.log("  + domain", c.name);
     } else {
       row = await prisma.storyCategory.update({
         where: { id: row.id },
@@ -541,14 +597,145 @@ async function ensureCategories(): Promise<Map<string, string>> {
     map.set(c.name, row.id);
   }
 
-  // Pastikan seluruh kategori lain nonaktif di database.
-  const activeNames = activeCategories.map((c) => c.name);
+  const activeNames = DOMAIN_SEEDS.map((c) => c.name);
   await prisma.storyCategory.updateMany({
-    where: { name: { notIn: activeNames } },
+    where: { name: { notIn: [...activeNames] } },
     data: { isActive: false },
   });
 
   return map;
+}
+
+type SeedAssessmentQuestion = {
+  prompt: string;
+  correctKey: string;
+  choices: Array<{ key: string; labelText: string }>;
+};
+
+/** Pretest + Posttest (bank STANDARD) — 3 soal. */
+const STANDARD_ASSESSMENT_SEED: SeedAssessmentQuestion[] = [
+  {
+    prompt: "Bagaimana perasaanmu sekarang?",
+    correctKey: "B",
+    choices: [
+      { key: "A", labelText: "Sangat marah" },
+      { key: "B", labelText: "Tenang atau biasa saja" },
+      { key: "C", labelText: "Tidak mau bicara sama sekali" },
+      { key: "D", labelText: "Ingin pergi sekarang" },
+    ],
+  },
+  {
+    prompt: "Jika harus menunggu giliran, apa yang bisa kamu lakukan?",
+    correctKey: "A",
+    choices: [
+      { key: "A", labelText: "Menunggu dengan tenang" },
+      { key: "B", labelText: "Merebut mainan teman" },
+      { key: "C", labelText: "Berteriak keras" },
+      { key: "D", labelText: "Pergi meninggalkan tempat" },
+    ],
+  },
+  {
+    prompt: "Ketika merasa sedih, apa yang boleh kamu lakukan?",
+    correctKey: "C",
+    choices: [
+      { key: "A", labelText: "Memukul benda di sekitar" },
+      { key: "B", labelText: "Menyakiti orang lain" },
+      { key: "C", labelText: "Menarik napas dan bilang ke orang dewasa" },
+      { key: "D", labelText: "Menyembunyikan semua perasaan" },
+    ],
+  },
+];
+
+/** Tes setelah domain (bank QUIZ) — 2 soal. */
+const QUIZ_ASSESSMENT_SEED: SeedAssessmentQuestion[] = [
+  {
+    prompt: "Temanmu sedang menunggu giliran. Apa yang kamu lakukan?",
+    correctKey: "A",
+    choices: [
+      { key: "A", labelText: "Menunggu sampai giliranmu" },
+      { key: "B", labelText: "Merebut giliran teman" },
+      { key: "C", labelText: "Berteriak minta duluan" },
+      { key: "D", labelText: "Pergi tanpa bilang" },
+    ],
+  },
+  {
+    prompt: "Kamu kalah dalam permainan. Apa yang paling tepat?",
+    correctKey: "B",
+    choices: [
+      { key: "A", labelText: "Marah dan melempar barang" },
+      { key: "B", labelText: "Bilang selamat dan coba lagi nanti" },
+      { key: "C", labelText: "Menangis sampai semua berhenti" },
+      { key: "D", labelText: "Menuduh teman curang" },
+    ],
+  },
+];
+
+async function uploadAssessmentPromptImage(
+  bank: "STANDARD" | "QUIZ",
+  index: number,
+): Promise<string | null> {
+  const storageKey = `assessments/seed/${bank.toLowerCase()}-${index + 1}-seed-web-${randomUUID()}.jpg`;
+  const uploaded = await uploadSeedPhoto({
+    storageKey,
+    width: 640,
+    height: 400,
+    seed: `assess-${bank}-${index}`,
+    kind: "illustration",
+  });
+  if (!uploaded.ok) return null;
+  return storageKey;
+}
+
+async function createAssessmentSeedQuestions(
+  bank: "STANDARD" | "QUIZ",
+  rows: SeedAssessmentQuestion[],
+) {
+  let sort = 0;
+  for (const q of rows) {
+    const promptKey = await uploadAssessmentPromptImage(bank, sort);
+    await prisma.assessmentQuestion.create({
+      data: {
+        bank,
+        prompt: q.prompt,
+        correctKey: q.correctKey,
+        sortOrder: sort++,
+        isActive: true,
+        promptImageKeys: promptKey ? [promptKey] : [],
+        choices: { create: q.choices },
+      },
+    });
+  }
+}
+
+async function ensureAssessmentBank() {
+  const expected = {
+    STANDARD: STANDARD_ASSESSMENT_SEED.length,
+    QUIZ: QUIZ_ASSESSMENT_SEED.length,
+  } as const;
+
+  for (const bank of ["STANDARD", "QUIZ"] as const) {
+    const count = await prisma.assessmentQuestion.count({ where: { bank } });
+    const want = expected[bank];
+    if (count === want) {
+      console.log(`  assessment ${bank} sudah ${count} soal — skip`);
+      continue;
+    }
+    if (count > 0) {
+      await prisma.assessmentChoice.deleteMany({
+        where: { question: { bank } },
+      });
+      await prisma.assessmentQuestion.deleteMany({ where: { bank } });
+      console.log(`  assessment ${bank}: reset ${count} → ${want}`);
+    }
+    const rows =
+      bank === "STANDARD" ? STANDARD_ASSESSMENT_SEED : QUIZ_ASSESSMENT_SEED;
+    await createAssessmentSeedQuestions(bank, rows);
+    console.log(
+      `  + assessment ${bank}:`,
+      want,
+      bank === "STANDARD" ? "soal (Pretest=Posttest + gambar)" : "soal (Tes + gambar)",
+    );
+  }
 }
 
 function seedInitials(displayName: string, index: number): string {
@@ -934,7 +1121,9 @@ async function ensureSession(opts: {
 }
 
 async function main() {
-  console.log("CERMIN seed — demo data");
+  console.log("CERMIN seed — reset konten + 8 domain + asesmen");
+
+  await wipeExceptStudents();
 
   const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@cermin.local";
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "change-me-strong";
@@ -971,6 +1160,7 @@ async function main() {
   for (const p of parentsSpec) parents.push(await ensureUser(p));
 
   const categories = await ensureCategories();
+  await ensureAssessmentBank();
 
   const studentNames = [
     {
@@ -1123,6 +1313,7 @@ async function main() {
   // Extra: second parent for Alya
   await ensureParentLink(parents[1]!.id, students[0]!.id, "Ayah");
 
+  // 1 cerita PUBLISHED per domain, tiap cerita ≥4 halaman (= "minimal 4").
   const storySeeds: StorySeed[] = [
     {
       title: "Giliran Bermain",
@@ -1138,71 +1329,6 @@ async function main() {
       ],
     },
     {
-      title: "Menunggu Antrian",
-      category: "Bergiliran",
-      status: StoryStatus.PUBLISHED,
-      description: "Antri di kantin atau toilet.",
-      objectives: "Anak berdiri di antrian dengan aman.",
-      pages: [
-        "Di sekolah ada antrian.",
-        "Aku berdiri di belakang teman.",
-        "Aku menunggu sampai giliranku.",
-        "Menunggu itu bagian dari hari yang baik.",
-      ],
-    },
-    {
-      title: "Berbagi Mainan",
-      category: "Bergiliran",
-      status: StoryStatus.PUBLISHED,
-      description: "Berbagi mainan favorit.",
-      objectives: "Anak menawarkan mainan kepada teman.",
-      pages: [
-        "Aku punya mainan yang aku suka.",
-        "Teman juga ingin mencoba.",
-        "Aku bisa berbagi untuk beberapa menit.",
-        "Berbagi membuat bermain lebih menyenangkan.",
-      ],
-    },
-    {
-      title: "Main Lego Bersama",
-      category: "Bergiliran",
-      status: StoryStatus.PUBLISHED,
-      description: "Membangun bersama teman.",
-      objectives: "Anak bergiliran mengambil balok.",
-      pages: [
-        "Kami membangun menara lego.",
-        "Aku mengambil satu balok.",
-        "Teman mengambil balok berikutnya.",
-        "Menara kami jadi tinggi bersama.",
-      ],
-    },
-    {
-      title: "Giliran Bicara",
-      category: "Bergiliran",
-      status: StoryStatus.PUBLISHED,
-      description: "Menunggu giliran berbicara di lingkaran kelas.",
-      objectives: "Anak menunggu gilirannya berbicara tanpa memotong.",
-      pages: [
-        "Kami duduk melingkar di kelas.",
-        "Setiap anak punya giliran bicara.",
-        "Aku mendengarkan teman sampai selesai.",
-        "Ketika giliranku, aku bicara dengan tenang.",
-      ],
-    },
-    {
-      title: "Antri di Ayunan",
-      category: "Bergiliran",
-      status: StoryStatus.PUBLISHED,
-      description: "Bergiliran memakai ayunan di halaman.",
-      objectives: "Anak menunggu di luar ayunan lalu naik saat giliran.",
-      pages: [
-        "Ayunan sedang dipakai teman.",
-        "Aku berdiri di antrian ayunan.",
-        "Aku menunggu dengan tenang.",
-        "Ketika kosong, giliranku naik ayunan.",
-      ],
-    },
-    {
       title: "Menang dan Kalah",
       category: "Menerima Kemenangan dan Kekalahan",
       status: StoryStatus.PUBLISHED,
@@ -1212,94 +1338,85 @@ async function main() {
         "Kami bermain permainan yang seru.",
         "Kadang aku menang. Kadang aku kalah.",
         "Jika kalah, aku boleh sedih sebentar.",
-        "Lalu aku bilang: 'Selamat!' kepada teman.",
+        "Lalu aku bilang: selamat kepada teman.",
       ],
     },
     {
-      title: "Ucapkan Selamat",
-      category: "Menerima Kemenangan dan Kekalahan",
+      title: "Napas Saat Marah",
+      category: "Mengelola Emosi",
       status: StoryStatus.PUBLISHED,
-      description: "Mengucapkan selamat saat teman menang.",
-      objectives: "Anak mengucapkan selamat tanpa marah.",
+      description: "Menenangkan tubuh saat perasaan sulit.",
+      objectives: "Anak memakai napas pelan saat marah atau sedih.",
       pages: [
-        "Teman menang dalam permainan.",
-        "Aku merasa sedikit kecewa.",
-        "Aku menarik napas pelan.",
-        "Aku bilang: 'Selamat, ya!'",
-      ],
-    },
-    {
-      title: "Main Lagi Besok",
-      category: "Menerima Kemenangan dan Kekalahan",
-      status: StoryStatus.PUBLISHED,
-      description: "Tetap semangat bermain lagi setelah kalah.",
-      objectives: "Anak mau bermain lagi di kesempatan berikutnya.",
-      pages: [
-        "Hari ini aku kalah.",
-        "Itu tidak apa-apa.",
-        "Besok aku bisa bermain lagi.",
-        "Bermain itu menyenangkan bersama teman.",
-      ],
-    },
-    {
-      title: "Napas Saat Kecewa",
-      category: "Menerima Kemenangan dan Kekalahan",
-      status: StoryStatus.PUBLISHED,
-      description: "Tenangkan diri saat hasil permainan mengecewakan.",
-      objectives: "Anak memakai napas pelan saat kecewa.",
-      pages: [
-        "Aku merasa kecewa.",
+        "Kadang aku merasa marah atau sedih.",
         "Aku meletakkan tangan di dada.",
         "Aku menarik napas pelan tiga kali.",
-        "Tubuhku lebih tenang, siap lanjut bermain.",
+        "Tubuhku lebih tenang. Aku siap lanjut.",
       ],
     },
     {
-      title: "Piala untuk Semua",
-      category: "Menerima Kemenangan dan Kekalahan",
+      title: "Menyapa Teman",
+      category: "Berkomunikasi dengan Teman",
       status: StoryStatus.PUBLISHED,
-      description: "Semua pemain berharga, bukan hanya yang menang.",
-      objectives: "Anak menghargai usaha diri dan teman.",
+      description: "Menyapa dan berbicara dengan teman.",
+      objectives: "Anak menyapa dan menunggu jawaban dengan tenang.",
       pages: [
-        "Ada yang menang hari ini.",
-        "Semua sudah berusaha dengan baik.",
-        "Aku bangga sudah ikut bermain.",
-        "Kita semua boleh senang bersama.",
+        "Aku melihat teman di sekolah.",
+        "Aku bisa bilang: halo, atau mengangguk.",
+        "Teman menjawab dengan senyum.",
+        "Berbicara dengan teman itu menyenangkan.",
       ],
     },
     {
-      title: "Waktu Tidur",
-      category: "Bergiliran",
-      status: StoryStatus.DRAFT,
-      description: "Draft: rutin malam.",
-      objectives: "Anak tenang menjelang tidur.",
+      title: "Tolong Bantu Saya",
+      category: "Meminta Bantuan",
+      status: StoryStatus.PUBLISHED,
+      description: "Meminta bantuan orang dewasa saat kesulitan.",
+      objectives: "Anak meminta tolong dengan kata atau isyarat.",
       pages: [
-        "Malam hari aku bersiap tidur.",
-        "Aku menyikat gigi.",
-        "Aku berbaring di tempat tidur.",
+        "Kadang ada tugas yang sulit.",
+        "Aku tidak harus menyelesaikannya sendiri.",
+        "Aku bilang: tolong bantu saya.",
+        "Orang dewasa senang membantu.",
       ],
     },
     {
-      title: "Suara Keras di Kelas",
-      category: "Menerima Kemenangan dan Kekalahan",
-      status: StoryStatus.REVIEW,
-      description: "Review: mengatur suara.",
-      objectives: "Anak memakai suara pelan di kelas.",
+      title: "Menunggu dengan Tenang",
+      category: "Menunggu dengan Tenang",
+      status: StoryStatus.PUBLISHED,
+      description: "Menunggu tanpa gelisah berlebih.",
+      objectives: "Anak menunggu giliran atau waktu dengan tenang.",
       pages: [
-        "Di kelas, suara pelan membantu teman belajar.",
-        "Jika terlalu keras, aku bisa mengecilkan suara.",
+        "Aku harus menunggu sebentar.",
+        "Aku bisa duduk atau berdiri dengan tenang.",
+        "Aku menghitung pelan di dalam hati.",
+        "Menunggu selesai. Giliran atau waktuku datang.",
       ],
     },
     {
-      title: "Antri di Toilet",
-      category: "Bergiliran",
-      status: StoryStatus.APPROVED,
-      description: "Siap dipublikasikan.",
-      objectives: "Anak menunggu di luar toilet.",
+      title: "Cuci Tangan",
+      category: "Kebersihan Diri",
+      status: StoryStatus.PUBLISHED,
+      description: "Rutinitas mencuci tangan.",
+      objectives: "Anak mencuci tangan sebelum makan atau setelah bermain.",
       pages: [
-        "Toilet sedang dipakai.",
-        "Aku menunggu di luar.",
-        "Ketika kosong, giliranku masuk.",
+        "Sebelum makan, aku mencuci tangan.",
+        "Aku memakai sabun dan air.",
+        "Aku menggosok tangan sampai bersih.",
+        "Tangan bersih siap untuk makan.",
+      ],
+    },
+    {
+      title: "Jadwal Berubah",
+      category: "Perubahan Rutinitas",
+      status: StoryStatus.PUBLISHED,
+      description: "Menghadapi perubahan jadwal dengan tenang.",
+      objectives: "Anak menerima penjelasan perubahan tanpa tantrum.",
+      pages: [
+        "Hari ini jadwal sedikit berbeda.",
+        "Orang dewasa menjelaskan perubahan itu.",
+        "Aku menarik napas dan mendengarkan.",
+        "Aku bisa mengikuti jadwal baru dengan tenang.",
       ],
     },
   ];
@@ -1429,49 +1546,8 @@ async function main() {
     `(of ${allPublishedPages.length} published pages)`,
   );
 
-  // Many sessions across students / therapists / parents
-  let sessionCount = 0;
-  for (let i = 0; i < students.length; i++) {
-    const student = students[i]!;
-    const therapist = therapists[i % therapists.length]!;
-    const story = published[i % published.length]!;
-    await ensureSession({
-      studentId: student.id,
-      storyId: story.id,
-      ledByUserId: therapist.id,
-      daysAgo: (i % 6) + 1,
-      ended: true,
-      note: `[seed] ${student.displayName} fokus mengikuti cerita dengan baik.`,
-    });
-    sessionCount++;
-
-    if (i < 6) {
-      const story2 = published[(i + 1) % published.length]!;
-      await ensureSession({
-        studentId: student.id,
-        storyId: story2.id,
-        ledByUserId: therapist.id,
-        daysAgo: 0,
-        ended: false,
-        note: `[seed] Sesi berlangsung — fokus menunggu giliran.`,
-      });
-      sessionCount++;
-    }
-  }
-
-  // Parent-led home sessions for linked parents
-  for (let i = 0; i < Math.min(parents.length, 5); i++) {
-    const story = published[i % published.length]!;
-    await ensureSession({
-      studentId: students[i]!.id,
-      storyId: story.id,
-      ledByUserId: parents[i]!.id,
-      daysAgo: 2 + i,
-      ended: true,
-      note: `[seed] Observasi rumah: anak tenang saat dibacakan cerita.`,
-    });
-    sessionCount++;
-  }
+  // Tidak seed riwayat sesi — mulai dari 0 (hub Pretest → Domain → Posttest).
+  const sessionCount = 0;
 
   // FAQ terbit — tampil di landing + Bantuan (idempotent by question)
   const faqSeeds = [
@@ -1549,22 +1625,23 @@ async function main() {
   const counts = await Promise.all([
     prisma.user.count(),
     prisma.student.count(),
-    prisma.story.count(),
+    prisma.storyCategory.count({ where: { isActive: true } }),
+    prisma.story.count({ where: { status: StoryStatus.PUBLISHED } }),
     prisma.learningSession.count(),
+    prisma.assessmentQuestion.count(),
     prisma.parentLink.count({ where: { isActive: true } }),
     prisma.therapistAssignment.count({ where: { endedAt: null } }),
-    prisma.pageMcq.count(),
   ]);
 
   console.log("---");
   console.log("Users:", counts[0]);
-  console.log("Students:", counts[1]);
-  console.log("Stories:", counts[2]);
-  console.log("Sessions:", counts[3]);
-  console.log("Parent links:", counts[4]);
-  console.log("Active assignments:", counts[5]);
-  console.log("Page MCQs:", counts[6]);
-  console.log("Sessions touched this run ~", sessionCount);
+  console.log("Students (kept):", counts[1]);
+  console.log("Domains aktif:", counts[2]);
+  console.log("Cerita PUBLISHED:", counts[3]);
+  console.log("Sessions:", counts[4], "(seed sesi:", sessionCount + ")");
+  console.log("Asesmen soal:", counts[5]);
+  console.log("Parent links:", counts[6]);
+  console.log("Active assignments:", counts[7]);
   console.log("Demo password (non-admin):", SEED_DEMO_PASSWORD);
   console.log("Admin:", admin.email);
 }

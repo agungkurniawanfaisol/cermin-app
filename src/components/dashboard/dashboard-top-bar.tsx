@@ -65,7 +65,7 @@ export function DashboardTopBar({ user, navItems, branding }: Props) {
 
   return (
     <>
-      <header className="dashboard-chrome-topbar sticky top-0 z-30 border-b border-[var(--cermin-border,#d9e2ec)] bg-white/95 backdrop-blur-sm">
+      <header className="dashboard-chrome-topbar z-30 shrink-0 border-b border-[var(--cermin-border,#d9e2ec)] bg-white">
         <div className="flex min-h-14 w-full items-center gap-2 px-4 py-2 sm:gap-3 sm:px-5 md:px-6 lg:px-8">
           <button
             type="button"
@@ -178,7 +178,7 @@ export function DashboardTopBar({ user, navItems, branding }: Props) {
 
 export function DashboardTopBarFallback() {
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--cermin-border,#d9e2ec)] bg-white/95">
+    <header className="z-30 shrink-0 border-b border-[var(--cermin-border,#d9e2ec)] bg-white">
       <div className="flex min-h-14 w-full items-center gap-3 px-4 py-2 sm:px-5 md:px-6 lg:px-8">
         <span className="text-xs font-semibold tracking-wide text-[var(--cermin-accent,#3d7c6b)] uppercase">
           CERMIN

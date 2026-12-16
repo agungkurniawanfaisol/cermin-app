@@ -14,12 +14,13 @@ export type DashboardShellUser = {
   hasImage: boolean;
 };
 
-/** Pure nav for role — TERAPIS = Sesi + Bantuan only. */
+/** Pure nav for role — TERAPIS = Sesi + Bantuan + Pengaturan (sandi/font/PWA). */
 export function navItemsForRole(role: string): DashboardNavItem[] {
   if (role === "TERAPIS") {
     return [
       { href: "/dashboard/sesi", label: "Sesi" },
       { href: "/dashboard/bantuan", label: "Bantuan" },
+      { href: "/dashboard/pengaturan", label: "Pengaturan" },
     ];
   }
   return [
@@ -27,7 +28,10 @@ export function navItemsForRole(role: string): DashboardNavItem[] {
     { href: "/dashboard/cerita", label: "Cerita" },
     { href: "/dashboard/sesi", label: "Sesi" },
     ...(role === "ADMIN"
-      ? [{ href: "/dashboard/pengguna", label: "Pengguna" }]
+      ? [
+          { href: "/dashboard/asesmen", label: "Asesmen" },
+          { href: "/dashboard/pengguna", label: "Pengguna" },
+        ]
       : []),
     { href: "/dashboard/bantuan", label: "Bantuan" },
     { href: "/dashboard/pengaturan", label: "Pengaturan" },

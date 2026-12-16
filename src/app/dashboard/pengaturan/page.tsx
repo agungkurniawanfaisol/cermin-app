@@ -1,23 +1,23 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { InstallHint } from "@/components/pwa/install-hint";
 import { APP_VERSION, appVersionLabel } from "@/lib/app-version";
 import { requireSession } from "@/server/policies/access";
 import { getMyPreference } from "@/server/actions/preferences";
 import { getBrandingPublic } from "@/server/queries/branding";
 import { BrandingForm } from "./branding-form";
+import { ChangePasswordForm } from "./change-password-form";
 import { InstitutionProfileForm } from "./institution-profile-form";
 import { PreferenceForm } from "./preference-form";
 
 async function PengaturanContent() {
   const user = await requireSession();
-  if (user.role === "TERAPIS") redirect("/dashboard/sesi");
+  const isAdmin = user.role === "ADMIN";
+  const isTherapist = user.role === "TERAPIS";
 
   const [pref, branding] = await Promise.all([
     getMyPreference(),
-    getBrandingPublic(),
+    isAdmin ? getBrandingPublic() : Promise.resolve(null),
   ]);
-  const isAdmin = user.role === "ADMIN";
 
   return (
     <main className="w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 md:px-8 lg:px-10">
@@ -29,13 +29,14 @@ async function PengaturanContent() {
           Pengaturan
         </h1>
         <p className="mt-2 text-sm text-[var(--cermin-muted,#5c6b73)] sm:text-base">
-          Sesuaikan ukuran teks dan audio untuk sesi belajar yang Anda pandu.
-          Preferensi ini mengikuti akun Anda, bukan profil murid.
+          {isTherapist
+            ? "Ganti kata sandi, ukuran teks mode belajar, dan pasang aplikasi di perangkat Anda."
+            : "Sesuaikan ukuran teks dan audio untuk sesi belajar yang Anda pandu. Preferensi ini mengikuti akun Anda, bukan profil murid."}
         </p>
       </div>
 
       <div className="mt-8 w-full space-y-8">
-        {isAdmin ? (
+        {isAdmin && branding ? (
           <>
             <BrandingForm
               hasLogo={branding.hasLogo}
@@ -54,23 +55,46 @@ async function PengaturanContent() {
             />
           </>
         ) : null}
-        <InstallHint />
+
+        <ChangePasswordForm />
+
         <PreferenceForm
           initialTextSize={pref.textSize}
           initialAudioEnabled={pref.audioEnabled}
+          fontOnly={isTherapist}
         />
+
+        <section
+          aria-labelledby="install-app-heading"
+          className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4 sm:p-6"
+        >
+          <h2
+            id="install-app-heading"
+            className="text-lg font-semibold text-[var(--text,#1f2933)]"
+          >
+            Pasang aplikasi
+          </h2>
+          <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
+            Pasang CERMIN di perangkat agar cepat dibuka seperti aplikasi.
+          </p>
+          <div className="mt-4">
+            <InstallHint />
+          </div>
+        </section>
       </div>
 
-      <p className="mt-10 w-full text-sm text-[var(--cermin-muted,#5c6b73)]">
-        Siap mencoba?{" "}
-        <Link
-          href="/dashboard/sesi"
-          className="font-medium text-[var(--cermin-accent,#3d7c6b)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2"
-        >
-          Mulai sesi di halaman Sesi
-        </Link>
-        .
-      </p>
+      {!isTherapist ? (
+        <p className="mt-10 w-full text-sm text-[var(--cermin-muted,#5c6b73)]">
+          Siap mencoba?{" "}
+          <Link
+            href="/dashboard/sesi"
+            className="font-medium text-[var(--cermin-accent,#3d7c6b)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2"
+          >
+            Mulai sesi di halaman Sesi
+          </Link>
+          .
+        </p>
+      ) : null}
 
       <p
         className="mt-8 text-xs text-[var(--cermin-muted,#5c6b73)]"
@@ -83,7 +107,5 @@ async function PengaturanContent() {
 }
 
 export default async function PengaturanPage() {
-  return (
-    <PengaturanContent />
-  );
+  return <PengaturanContent />;
 }

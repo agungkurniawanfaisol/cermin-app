@@ -15,5 +15,5 @@ ENV WATCHPACK_POLLING=true
 ENV CHOKIDAR_USEPOLLING=true
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Install from mounted package.json, then Next.js Turbopack on 0.0.0.0
-CMD ["sh", "-c", "pnpm install && pnpm exec next dev --turbopack --hostname 0.0.0.0 --port 5173"]
+# Install from mounted package.json, generate Prisma client, then Next.js Turbopack
+CMD ["sh", "-c", "pnpm install && pnpm exec prisma generate && pnpm exec next dev --turbopack --hostname 0.0.0.0 --port 5173"]

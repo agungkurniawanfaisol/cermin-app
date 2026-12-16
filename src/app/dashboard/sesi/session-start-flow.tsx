@@ -8,6 +8,7 @@ import {
   startLearningSession,
   type PublishedStoryOption,
 } from "@/server/actions/sessions";
+import { enterSessionFullscreen } from "@/lib/session-fullscreen";
 import { Button } from "@/components/ui/button";
 
 /** Kolom dan baris grid wizard berdasarkan viewport. */
@@ -487,6 +488,7 @@ export function SessionStartFlow({
     if (!studentId || !storyIdParam || starting || pending) return;
     setError(null);
     setStarting(true);
+    void enterSessionFullscreen();
     try {
       const result = await startLearningSession({
         studentId,

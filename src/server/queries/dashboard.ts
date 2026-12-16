@@ -129,7 +129,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
       startedAt: s.startedAt,
       endedAt: s.endedAt,
       studentName: s.student.initials,
-      storyTitle: s.story.title,
+      storyTitle: s.story?.title ?? "Sesi (belum pilih cerita)",
     })),
     tip: tipForRole(user.role),
   };

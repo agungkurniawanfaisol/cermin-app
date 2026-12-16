@@ -1,4 +1,3 @@
-import { notFound, redirect } from "next/navigation";
 import { StoryStatus } from "@prisma/client";
 import {
   AuthzError,
@@ -6,6 +5,7 @@ import {
   requireSession,
   type PolicyUser,
 } from "@/server/policies/access";
+import { ClientRedirect } from "@/components/ui/client-redirect";
 
 /** Auth + Prisma — blocking route. */
 export const instant = false;
@@ -74,7 +74,15 @@ async function CeritaDetailContent({
   initialTab: string | null;
 }) {
   const user = await requireSession();
-  if (user.role === "TERAPIS") redirect("/dashboard/sesi");
+  if (user.role === "TERAPIS") {
+    return (
+      <ClientRedirect
+        href="/dashboard/sesi"
+        message="Mengalihkan ke Sesi…"
+        variant="page"
+      />
+    );
+  }
   const canManage = user.role === "ADMIN";
 
   let shell: Awaited<ReturnType<typeof getStoryEditorShell>>;
@@ -104,15 +112,37 @@ async function CeritaDetailContent({
     detail = detailResult;
     versions = versionResult;
   } catch (error) {
+    // Jangan redirect()/notFound() — abort RSC memicu bug
+    // Performance.measure negative timestamp di next dev (Turbopack).
     if (error instanceof AuthzError) {
-      if (error.status === 404) notFound();
-      redirect("/dashboard/cerita");
+      if (error.status === 404) {
+        return (
+          <ClientRedirect
+            href="/dashboard/cerita"
+            message="Cerita tidak ditemukan…"
+            variant="page"
+          />
+        );
+      }
+      return (
+        <ClientRedirect
+          href="/dashboard/cerita"
+          message="Mengalihkan ke Cerita…"
+          variant="page"
+        />
+      );
     }
     throw error;
   }
 
   if (!detail) {
-    notFound();
+    return (
+      <ClientRedirect
+        href="/dashboard/cerita"
+        message="Cerita tidak ditemukan…"
+        variant="page"
+      />
+    );
   }
 
   const editable = canEditContent(user, shell);
@@ -177,20 +207,6 @@ async function CeritaDetailContent({
       studentId: m.studentId,
       student: m.student,
     })),
-    mcq: p.mcq
-      ? {
-          id: p.mcq.id,
-          prompt: p.mcq.prompt,
-          promptImageKey: p.mcq.promptImageKey,
-          correctKey: p.mcq.correctKey,
-          choices: p.mcq.choices.map((c) => ({
-            id: c.id,
-            key: c.key,
-            labelText: c.labelText,
-            imageKey: c.imageKey,
-          })),
-        }
-      : null,
   }));
 
   const previewPages = detail.pages.map((p) => ({

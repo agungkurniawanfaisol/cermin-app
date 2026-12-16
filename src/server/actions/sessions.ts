@@ -9,6 +9,7 @@ import { cachedQuery } from "@/lib/server-cache";
 import {
   MediaKind,
   Prisma,
+  SessionPhase,
   StoryStatus,
   StudentStatus,
   type LearningSession,
@@ -18,7 +19,9 @@ import { revalidatePath } from "next/cache";
 import { toActionError } from "@/lib/action-error";
 import { writeAudit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
+import { applyDomainLocks } from "@/lib/domain-locks";
 import { createMcqImagesSignedUrlMap } from "@/lib/mcq-storage";
+import { canAdvanceSessionPhase } from "@/lib/session-phase";
 import {
   resolveStoryCoverMediaId,
   storyCoverMediaWhere,
@@ -38,15 +41,24 @@ import {
   requireSession,
   type PolicyUser,
 } from "@/server/policies/access";
-import { listActiveStudentsForSession } from "@/server/actions/students";
 import { ensureSessionStudent } from "@/server/sessions/ensure-session-student";
 import {
   addObservationSchema,
+  advanceSessionPhaseSchema,
+  completeDomainSchema,
+  enterDomainSchema,
+  saveSessionCursorSchema,
   sessionIdSchema,
   startLearningSessionSchema,
+  startOrResumeStudentSessionSchema,
   updateSessionStudentSchema,
   type AddObservationInput,
+  type AdvanceSessionPhaseInput,
+  type CompleteDomainInput,
+  type EnterDomainInput,
+  type SaveSessionCursorInput,
   type StartLearningSessionInput,
+  type StartOrResumeStudentSessionInput,
   type UpdateSessionStudentInput,
 } from "@/server/validations/session";
 
@@ -214,11 +226,11 @@ export type ListedSession = {
   id: string;
   startedAt: Date;
   endedAt: Date | null;
+  phase: SessionPhase;
   student: { id: string; initials: string; displayName: string };
-  story: { id: string; title: string };
+  story: { id: string; title: string } | null;
   ledBy: { id: string; name: string };
 };
-
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -314,6 +326,7 @@ export async function listLearningSessionsForViewer(
         id: true,
         startedAt: true,
         endedAt: true,
+        phase: true,
         student: { select: { id: true, initials: true, displayName: true } },
         story: { select: { id: true, title: true } },
         ledBy: { select: { id: true, name: true } },
@@ -383,6 +396,7 @@ export async function startLearningSession(
         studentId: parsed.data.studentId,
         storyId: parsed.data.storyId,
         ledByUserId: user.id,
+        phase: SessionPhase.DOMAIN,
       },
       select: { id: true },
     });
@@ -404,6 +418,636 @@ export async function startLearningSession(
     return {
       ok: false,
       error: toActionError(error, "Gagal memulai sesi belajar"),
+    };
+  }
+}
+
+/** Mulai sesi baru (PRETEST) atau lanjut sesi terbuka murid yang sama. */
+export async function startOrResumeStudentSession(
+  input: StartOrResumeStudentSessionInput,
+): Promise<ActionResult<{ id: string; resumed: boolean }>> {
+  try {
+    const parsed = startOrResumeStudentSessionSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? "Data tidak valid",
+      };
+    }
+    const user = await requireSession();
+    await assertCanLeadSession(user, parsed.data.studentId);
+
+    const student = await prisma.student.findUnique({
+      where: { id: parsed.data.studentId },
+      select: {
+        id: true,
+        status: true,
+        imageKey: true,
+        requirePhotoForSession: true,
+      },
+    });
+    if (!student) throw new AuthzError("Murid tidak ditemukan", 404);
+    if (student.status !== StudentStatus.ACTIVE) {
+      throw new AuthzError("Murid tidak aktif");
+    }
+    if (student.requirePhotoForSession && !student.imageKey) {
+      return {
+        ok: false,
+        error:
+          "Murid ini wajib punya foto profil sebelum sesi. Unggah foto di halaman detail murid.",
+      };
+    }
+
+    const open = await prisma.learningSession.findFirst({
+      where: {
+        studentId: parsed.data.studentId,
+        endedAt: null,
+      },
+      orderBy: { startedAt: "desc" },
+      select: { id: true },
+    });
+    if (open) {
+      return { ok: true, data: { id: open.id, resumed: true } };
+    }
+
+    const session = await prisma.learningSession.create({
+      data: {
+        studentId: parsed.data.studentId,
+        storyId: null,
+        ledByUserId: user.id,
+        phase: SessionPhase.PRETEST,
+        currentPageIndex: 0,
+      },
+      select: { id: true },
+    });
+
+    await writeAudit({
+      actorId: user.id,
+      action: "session.start",
+      entityType: "LearningSession",
+      entityId: session.id,
+      metadata: {
+        studentId: parsed.data.studentId,
+        phase: SessionPhase.PRETEST,
+      },
+    });
+
+    revalidatePath("/dashboard/sesi");
+    return { ok: true, data: { id: session.id, resumed: false } };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toActionError(error, "Gagal memulai atau melanjutkan sesi"),
+    };
+  }
+}
+
+export type SessionDomainCard = {
+  categoryId: string;
+  name: string;
+  description: string | null;
+  storyId: string;
+  storyTitle: string;
+  /** Ada cover kategori di storage (imageKey). */
+  hasCover: boolean;
+  completed: boolean;
+  /** Belum selesai dan ada domain sebelumnya yang belum selesai (urut sortOrder). */
+  locked: boolean;
+  lastPageIndex: number;
+};
+
+export type SessionHubPayload = {
+  id: string;
+  phase: SessionPhase;
+  startedAt: Date;
+  endedAt: Date | null;
+  currentPageIndex: number;
+  currentCategoryId: string | null;
+  storyId: string | null;
+  student: { id: string; initials: string; displayName: string };
+  domains: SessionDomainCard[];
+  allDomainsComplete: boolean;
+  observations: Array<{
+    id: string;
+    note: string;
+    recordedAt: Date;
+    recordedBy: { id: string; name: string };
+  }>;
+};
+
+type DomainProgressRow = {
+  categoryId: string;
+  lastPageIndex: number;
+  completedAt: Date | null;
+};
+
+/** Domain = kategori aktif yang punya ≥1 cerita PUBLISHED; cerita = title asc pertama. */
+async function loadDomainCards(
+  domainProgress: DomainProgressRow[],
+): Promise<SessionDomainCard[]> {
+  const categories = await prisma.storyCategory.findMany({
+    where: {
+      isActive: true,
+      stories: { some: { status: StoryStatus.PUBLISHED } },
+    },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      imageKey: true,
+      stories: {
+        where: { status: StoryStatus.PUBLISHED },
+        orderBy: { title: "asc" },
+        take: 1,
+        select: { id: true, title: true },
+      },
+    },
+  });
+
+  const progressByCategory = new Map(
+    domainProgress.map((p) => [p.categoryId, p]),
+  );
+
+  const unordered = categories
+    .filter((c) => c.stories[0])
+    .map((c) => {
+      const story = c.stories[0]!;
+      const progress = progressByCategory.get(c.id);
+      return {
+        categoryId: c.id,
+        name: c.name,
+        description: c.description,
+        storyId: story.id,
+        storyTitle: story.title,
+        hasCover: Boolean(c.imageKey),
+        completed: Boolean(progress?.completedAt),
+        lastPageIndex: progress?.lastPageIndex ?? 0,
+      };
+    });
+
+  return applyDomainLocks(unordered);
+}
+
+export async function listSessionDomains(
+  sessionId: string,
+): Promise<SessionDomainCard[]> {
+  const parsed = sessionIdSchema.safeParse({ sessionId });
+  if (!parsed.success) throw new AuthzError("Sesi tidak ditemukan", 404);
+  const user = await requireSession();
+
+  const session = await prisma.learningSession.findUnique({
+    where: { id: parsed.data.sessionId },
+    select: {
+      id: true,
+      ledByUserId: true,
+      studentId: true,
+      domainProgress: {
+        select: {
+          categoryId: true,
+          lastPageIndex: true,
+          completedAt: true,
+        },
+      },
+    },
+  });
+  if (!session) throw new AuthzError("Sesi tidak ditemukan", 404);
+  await assertCanReadSession(user, session);
+
+  return loadDomainCards(session.domainProgress);
+}
+
+export async function getSessionHub(
+  sessionId: string,
+): Promise<SessionHubPayload> {
+  const parsed = sessionIdSchema.safeParse({ sessionId });
+  if (!parsed.success) throw new AuthzError("Sesi tidak ditemukan", 404);
+  const user = await requireSession();
+
+  const session = await prisma.learningSession.findUnique({
+    where: { id: parsed.data.sessionId },
+    select: {
+      id: true,
+      phase: true,
+      startedAt: true,
+      endedAt: true,
+      currentPageIndex: true,
+      currentCategoryId: true,
+      storyId: true,
+      ledByUserId: true,
+      studentId: true,
+      student: { select: { id: true, initials: true, displayName: true } },
+      domainProgress: {
+        select: {
+          categoryId: true,
+          lastPageIndex: true,
+          completedAt: true,
+        },
+      },
+      observations: {
+        orderBy: { recordedAt: "desc" },
+        take: 50,
+        select: {
+          id: true,
+          note: true,
+          recordedAt: true,
+          recordedBy: { select: { id: true, name: true } },
+        },
+      },
+    },
+  });
+  if (!session) throw new AuthzError("Sesi tidak ditemukan", 404);
+  await assertCanReadSession(user, session);
+
+  const domains = await loadDomainCards(session.domainProgress);
+  return {
+    id: session.id,
+    phase: session.phase,
+    startedAt: session.startedAt,
+    endedAt: session.endedAt,
+    currentPageIndex: session.currentPageIndex,
+    currentCategoryId: session.currentCategoryId,
+    storyId: session.storyId,
+    student: session.student,
+    domains,
+    allDomainsComplete:
+      domains.length > 0 && domains.every((d) => d.completed),
+    observations: session.observations,
+  };
+}
+
+export type AdvanceSessionPhaseResult = {
+  phase: SessionPhase;
+  domains: SessionDomainCard[];
+  allDomainsComplete: boolean;
+};
+
+export async function advanceSessionPhase(
+  input: AdvanceSessionPhaseInput,
+): Promise<ActionResult<AdvanceSessionPhaseResult>> {
+  try {
+    const parsed = advanceSessionPhaseSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? "Data tidak valid",
+      };
+    }
+    const user = await requireSession();
+    const session = await prisma.learningSession.findUnique({
+      where: { id: parsed.data.sessionId },
+      select: {
+        id: true,
+        phase: true,
+        endedAt: true,
+        ledByUserId: true,
+        studentId: true,
+        domainProgress: {
+          select: {
+            categoryId: true,
+            lastPageIndex: true,
+            completedAt: true,
+          },
+        },
+      },
+    });
+    if (!session) throw new AuthzError("Sesi tidak ditemukan", 404);
+    assertCanManageSession(user, session);
+    if (session.endedAt) {
+      return { ok: false, error: "Sesi sudah berakhir" };
+    }
+
+    const nextPhase = parsed.data.phase as SessionPhase;
+    if (!canAdvanceSessionPhase(session.phase, nextPhase)) {
+      return { ok: false, error: "Transisi fase tidak diizinkan" };
+    }
+
+    const domains = await loadDomainCards(session.domainProgress);
+    if (
+      nextPhase === SessionPhase.QUIZ ||
+      nextPhase === SessionPhase.POSTTEST
+    ) {
+      if (domains.length === 0 || !domains.every((d) => d.completed)) {
+        return {
+          ok: false,
+          error:
+            nextPhase === SessionPhase.QUIZ
+              ? "Selesaikan semua domain sebelum Tes"
+              : "Selesaikan semua domain sebelum Posttest",
+        };
+      }
+    }
+
+    const data: Prisma.LearningSessionUpdateInput = {
+      phase: nextPhase,
+    };
+    if (nextPhase === SessionPhase.DOMAIN) {
+      data.story = { disconnect: true };
+      data.currentCategory = { disconnect: true };
+      data.currentPageIndex = 0;
+    }
+    if (nextPhase === SessionPhase.DONE) {
+      data.endedAt = new Date();
+    }
+
+    const updated = await prisma.learningSession.update({
+      where: { id: session.id },
+      data,
+      select: { id: true, phase: true, endedAt: true },
+    });
+
+    if (nextPhase === SessionPhase.DONE) {
+      await writeAudit({
+        actorId: user.id,
+        action: "session.end",
+        entityType: "LearningSession",
+        entityId: updated.id,
+        metadata: { phase: SessionPhase.DONE },
+      });
+      revalidatePath("/dashboard/sesi");
+    }
+
+    // Skip revalidatePath jalankan — klien update state lokal (hindari RSC penuh).
+    return {
+      ok: true,
+      data: {
+        phase: updated.phase,
+        domains,
+        allDomainsComplete:
+          domains.length > 0 && domains.every((d) => d.completed),
+      },
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toActionError(error, "Gagal mengubah fase sesi"),
+    };
+  }
+}
+
+export async function saveSessionCursor(
+  input: SaveSessionCursorInput,
+): Promise<ActionResult<{ pageIndex: number }>> {
+  try {
+    const parsed = saveSessionCursorSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? "Data tidak valid",
+      };
+    }
+    const user = await requireSession();
+    const session = await prisma.learningSession.findUnique({
+      where: { id: parsed.data.sessionId },
+      select: {
+        id: true,
+        endedAt: true,
+        ledByUserId: true,
+        currentCategoryId: true,
+        storyId: true,
+      },
+    });
+    if (!session) throw new AuthzError("Sesi tidak ditemukan", 404);
+    assertCanManageSession(user, session);
+    if (session.endedAt) {
+      return { ok: false, error: "Sesi sudah berakhir" };
+    }
+
+    const categoryId =
+      parsed.data.categoryId === undefined
+        ? session.currentCategoryId
+        : parsed.data.categoryId;
+    const storyId =
+      parsed.data.storyId === undefined ? session.storyId : parsed.data.storyId;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.learningSession.update({
+        where: { id: session.id },
+        data: {
+          currentPageIndex: parsed.data.pageIndex,
+          currentCategoryId: categoryId,
+          storyId,
+        },
+      });
+
+      if (categoryId && storyId) {
+        await tx.sessionDomainProgress.upsert({
+          where: {
+            sessionId_categoryId: {
+              sessionId: session.id,
+              categoryId,
+            },
+          },
+          create: {
+            sessionId: session.id,
+            categoryId,
+            storyId,
+            lastPageIndex: parsed.data.pageIndex,
+          },
+          update: {
+            storyId,
+            lastPageIndex: parsed.data.pageIndex,
+          },
+        });
+      }
+    });
+
+    return { ok: true, data: { pageIndex: parsed.data.pageIndex } };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toActionError(error, "Gagal menyimpan posisi sesi"),
+    };
+  }
+}
+
+/** Masuk domain: set story/kategori cursor, buat progress jika belum ada. */
+export async function enterDomain(
+  input: EnterDomainInput,
+): Promise<ActionResult<{ storyId: string; pageIndex: number }>> {
+  try {
+    const parsed = enterDomainSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? "Data tidak valid",
+      };
+    }
+    const user = await requireSession();
+    const session = await prisma.learningSession.findUnique({
+      where: { id: parsed.data.sessionId },
+      select: {
+        id: true,
+        phase: true,
+        endedAt: true,
+        ledByUserId: true,
+        domainProgress: {
+          select: {
+            categoryId: true,
+            lastPageIndex: true,
+            completedAt: true,
+          },
+        },
+      },
+    });
+    if (!session) throw new AuthzError("Sesi tidak ditemukan", 404);
+    assertCanManageSession(user, session);
+    if (session.endedAt) {
+      return { ok: false, error: "Sesi sudah berakhir" };
+    }
+    if (session.phase !== SessionPhase.DOMAIN) {
+      return { ok: false, error: "Sesi belum di fase Domain" };
+    }
+
+    // Satu query ringan: urutan domain + storyId — tanpa loadDomainCards penuh.
+    const categories = await prisma.storyCategory.findMany({
+      where: {
+        isActive: true,
+        stories: { some: { status: StoryStatus.PUBLISHED } },
+      },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: {
+        id: true,
+        stories: {
+          where: { status: StoryStatus.PUBLISHED },
+          orderBy: { title: "asc" },
+          take: 1,
+          select: { id: true },
+        },
+      },
+    });
+    const progressByCategory = new Map(
+      session.domainProgress.map((p) => [p.categoryId, p]),
+    );
+    const lockedList = applyDomainLocks(
+      categories
+        .filter((c) => c.stories[0])
+        .map((c) => ({
+          categoryId: c.id,
+          storyId: c.stories[0]!.id,
+          completed: Boolean(progressByCategory.get(c.id)?.completedAt),
+        })),
+    );
+    const target = lockedList.find(
+      (d) => d.categoryId === parsed.data.categoryId,
+    );
+    if (!target) {
+      return { ok: false, error: "Domain tidak tersedia" };
+    }
+    if (target.locked) {
+      return { ok: false, error: "Selesaikan domain sebelumnya dulu" };
+    }
+
+    const existing = session.domainProgress.find(
+      (p) => p.categoryId === target.categoryId,
+    );
+    const pageIndex = existing?.lastPageIndex ?? 0;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.learningSession.update({
+        where: { id: session.id },
+        data: {
+          storyId: target.storyId,
+          currentCategoryId: target.categoryId,
+          currentPageIndex: pageIndex,
+        },
+      });
+      await tx.sessionDomainProgress.upsert({
+        where: {
+          sessionId_categoryId: {
+            sessionId: session.id,
+            categoryId: target.categoryId,
+          },
+        },
+        create: {
+          sessionId: session.id,
+          categoryId: target.categoryId,
+          storyId: target.storyId,
+          lastPageIndex: pageIndex,
+        },
+        update: {
+          storyId: target.storyId,
+        },
+      });
+    });
+
+    // Skip revalidatePath jalankan — navigasi langsung ke /belajar.
+    return { ok: true, data: { storyId: target.storyId, pageIndex } };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toActionError(error, "Gagal membuka domain"),
+    };
+  }
+}
+
+export async function completeDomain(
+  input: CompleteDomainInput,
+): Promise<ActionResult<{ categoryId: string }>> {
+  try {
+    const parsed = completeDomainSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? "Data tidak valid",
+      };
+    }
+    const user = await requireSession();
+    const session = await prisma.learningSession.findUnique({
+      where: { id: parsed.data.sessionId },
+      select: {
+        id: true,
+        phase: true,
+        endedAt: true,
+        ledByUserId: true,
+        storyId: true,
+      },
+    });
+    if (!session) throw new AuthzError("Sesi tidak ditemukan", 404);
+    assertCanManageSession(user, session);
+    if (session.endedAt) {
+      return { ok: false, error: "Sesi sudah berakhir" };
+    }
+    if (session.phase !== SessionPhase.DOMAIN) {
+      return { ok: false, error: "Sesi belum di fase Domain" };
+    }
+
+    const progress = await prisma.sessionDomainProgress.findUnique({
+      where: {
+        sessionId_categoryId: {
+          sessionId: session.id,
+          categoryId: parsed.data.categoryId,
+        },
+      },
+      select: { id: true, storyId: true, completedAt: true },
+    });
+    if (!progress) {
+      return { ok: false, error: "Domain belum dimulai" };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      if (!progress.completedAt) {
+        await tx.sessionDomainProgress.update({
+          where: { id: progress.id },
+          data: { completedAt: new Date() },
+        });
+      }
+      await tx.learningSession.update({
+        where: { id: session.id },
+        data: {
+          storyId: null,
+          currentCategoryId: null,
+          currentPageIndex: 0,
+        },
+      });
+    });
+
+    revalidatePath(`/sesi/jalankan/${session.id}`);
+    return { ok: true, data: { categoryId: parsed.data.categoryId } };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toActionError(error, "Gagal menandai domain selesai"),
     };
   }
 }
@@ -477,7 +1121,7 @@ export async function endLearningSession(
 
     const updated = await prisma.learningSession.update({
       where: { id: parsed.data.sessionId },
-      data: { endedAt: new Date() },
+      data: { endedAt: new Date(), phase: SessionPhase.DONE },
     });
 
     await writeAudit({
@@ -488,6 +1132,7 @@ export async function endLearningSession(
     });
 
     revalidatePath(`/belajar/${parsed.data.sessionId}`);
+    revalidatePath(`/sesi/jalankan/${parsed.data.sessionId}`);
     revalidatePath("/dashboard/sesi");
     return { ok: true, data: updated };
   } catch (error) {
@@ -542,10 +1187,13 @@ export type SessionForReader = {
   id: string;
   startedAt: Date;
   endedAt: Date | null;
+  phase: SessionPhase;
+  currentPageIndex: number;
+  currentCategoryId: string | null;
   student: { id: string; initials: string; displayName: string };
   /** Murid yang boleh dipilih di child mode (ganti mid-session). */
   studentOptions: Array<{ id: string; initials: string; displayName: string }>;
-  story: { id: string; title: string; categoryName: string };
+  story: { id: string; title: string; categoryName: string; categoryId: string };
   /** Cerita terbit untuk ganti cerita mid-session. */
   availableStories: PublishedStoryOption[];
   pages: SessionReaderPage[];
@@ -562,6 +1210,17 @@ export type SessionForReader = {
   };
 };
 
+type ReaderMediaRow = {
+  id: string;
+  pageId: string | null;
+  kind: MediaKind;
+  altText: string | null;
+  sortOrder: number;
+  studentId: string | null;
+  storageKey: string;
+  storageBucket: string;
+};
+
 export async function getSessionForReader(
   sessionId: string,
 ): Promise<SessionForReader> {
@@ -569,14 +1228,17 @@ export async function getSessionForReader(
   if (!parsed.success) throw new AuthzError("Sesi tidak ditemukan", 404);
   const user = await requireSession();
 
-  // Unified single-phase query: session with pages, media, mcq, and observations in parallel with user preferences and active students
-  const [session, preferenceRow, studentOptionsRaw] = await Promise.all([
+  // Pages tanpa media; media ±1 query terpisah. Opsi murid lazy di klien.
+  const [session, preferenceRow] = await Promise.all([
     prisma.learningSession.findUnique({
       where: { id: parsed.data.sessionId },
       select: {
         id: true,
         startedAt: true,
         endedAt: true,
+        phase: true,
+        currentPageIndex: true,
+        currentCategoryId: true,
         studentId: true,
         storyId: true,
         ledByUserId: true,
@@ -585,6 +1247,7 @@ export async function getSessionForReader(
           select: {
             id: true,
             title: true,
+            categoryId: true,
             category: { select: { name: true } },
             pages: {
               orderBy: { sortOrder: "asc" },
@@ -593,41 +1256,13 @@ export async function getSessionForReader(
                 sortOrder: true,
                 title: true,
                 bodyText: true,
-                media: {
-                  orderBy: { sortOrder: "asc" },
-                  select: {
-                    id: true,
-                    kind: true,
-                    altText: true,
-                    sortOrder: true,
-                    studentId: true,
-                    storageKey: true,
-                    storageBucket: true,
-                  },
-                },
-                mcq: {
-                  select: {
-                    id: true,
-                    prompt: true,
-                    promptImageKey: true,
-                    choices: {
-                      orderBy: { key: "asc" },
-                      select: { key: true, labelText: true, imageKey: true },
-                    },
-                    responses: {
-                      where: { sessionId: parsed.data.sessionId },
-                      take: 1,
-                      select: { selectedKey: true },
-                    },
-                  },
-                },
               },
             },
           },
         },
         observations: {
           orderBy: { recordedAt: "desc" },
-          take: 20,
+          take: 10,
           select: {
             id: true,
             note: true,
@@ -641,11 +1276,13 @@ export async function getSessionForReader(
       where: { userId: user.id },
       select: { textSize: true, audioEnabled: true },
     }),
-    listActiveStudentsForSession(),
   ]);
 
   if (!session) throw new AuthzError("Sesi tidak ditemukan", 404);
   await assertCanReadSession(user, session);
+  if (!session.story) {
+    throw new AuthzError("Sesi belum punya cerita aktif", 404);
+  }
 
   const preference = preferenceRow ?? {
     textSize: "MD" as const,
@@ -656,20 +1293,48 @@ export async function getSessionForReader(
   const pages = session.story.pages;
   const observations = session.observations;
   const availableStories: PublishedStoryOption[] = [];
+  // First paint: hanya murid sesi. Dropdown load list penuh saat fokus.
+  const studentOptions = [session.student];
 
-  const studentOptions = [...studentOptionsRaw];
-  // Pastikan murid sesi ada di opsi (mis. status berubah setelah sesi mulai).
-  if (!studentOptions.some((s) => s.id === session.student.id)) {
-    studentOptions.unshift(session.student);
+  const cur = Math.max(0, session.currentPageIndex ?? 0);
+  const signFrom = Math.max(0, cur - 1);
+  const signTo = Math.min(pages.length - 1, cur + 1);
+  const windowPageIds = pages
+    .slice(signFrom, signTo + 1)
+    .map((p) => p.id)
+    .filter(Boolean);
+
+  const mediaRows: ReaderMediaRow[] =
+    windowPageIds.length === 0
+      ? []
+      : await prisma.mediaAsset.findMany({
+          where: { pageId: { in: windowPageIds } },
+          orderBy: { sortOrder: "asc" },
+          select: {
+            id: true,
+            pageId: true,
+            kind: true,
+            altText: true,
+            sortOrder: true,
+            studentId: true,
+            storageKey: true,
+            storageBucket: true,
+          },
+        });
+
+  const mediaByPage = new Map<string, ReaderMediaRow[]>();
+  for (const m of mediaRows) {
+    if (!m.pageId) continue;
+    const list = mediaByPage.get(m.pageId) ?? [];
+    list.push(m);
+    mediaByPage.set(m.pageId, list);
   }
 
-  // Pre-sign hanya media tampil: shared + portrait murid aktif (+ MCQ batch).
+  // Pre-sign hanya jendela ±1 — sisanya lewat /api/media di klien.
   const mediaToSign = new Map<string, { key: string; bucket: string }>();
-  const mcqKeys: string[] = [];
-
-  for (const page of pages) {
-    // Urutan deterministik: portrait murid aktif dulu, lalu shared.
-    for (const m of page.media) {
+  for (const pageId of windowPageIds) {
+    const pageMedia = mediaByPage.get(pageId) ?? [];
+    for (const m of pageMedia) {
       if (m.kind === MediaKind.IMAGE && m.studentId === studentId) {
         mediaToSign.set(m.id, {
           key: m.storageKey,
@@ -677,7 +1342,7 @@ export async function getSessionForReader(
         });
       }
     }
-    for (const m of page.media) {
+    for (const m of pageMedia) {
       if (m.studentId == null) {
         mediaToSign.set(m.id, {
           key: m.storageKey,
@@ -685,67 +1350,57 @@ export async function getSessionForReader(
         });
       }
     }
-    if (page.mcq) {
-      if (page.mcq.promptImageKey) mcqKeys.push(page.mcq.promptImageKey);
-      for (const c of page.mcq.choices) {
-        if (c.imageKey) mcqKeys.push(c.imageKey);
-      }
-    }
   }
 
   const signedUrlMap = new Map<string, string>();
-  const [mcqUrlMap] = await Promise.all([
-    createMcqImagesSignedUrlMap(mcqKeys, 300),
-    (async () => {
-      if (mediaToSign.size === 0) return;
-      try {
-        const byBucket = new Map<string, Array<{ id: string; key: string }>>();
-        for (const [id, item] of mediaToSign.entries()) {
-          const list = byBucket.get(item.bucket) ?? [];
-          list.push({ id, key: item.key });
-          byBucket.set(item.bucket, list);
-        }
-        await Promise.all(
-          Array.from(byBucket.entries()).map(async ([bucket, items]) => {
-            const keys = items.map((x) => x.key);
-            const byKey = new Map(items.map((x) => [x.key, x.id]));
-            const { hits, misses } = batchGetCachedSignedUrls(bucket, keys);
-
-            for (const [key, url] of hits.entries()) {
-              const id = byKey.get(key);
-              if (id) signedUrlMap.set(id, url);
-            }
-
-            if (misses.length === 0) return;
-
-            const supabase = getSupabaseAdmin();
-            const { data, error } = await supabase.storage
-              .from(bucket)
-              .createSignedUrls(misses, 300);
-            if (!error && data) {
-              const toCache: Array<{ key: string; url: string }> = [];
-              for (let i = 0; i < data.length; i++) {
-                const res = data[i] as {
-                  signedUrl?: string;
-                  path?: string;
-                } | null;
-                if (!res?.signedUrl) continue;
-                const key = res.path ?? misses[i];
-                const id = byKey.get(key);
-                if (id) signedUrlMap.set(id, res.signedUrl);
-                if (key) toCache.push({ key, url: res.signedUrl });
-              }
-              if (toCache.length > 0) {
-                batchSetCachedSignedUrls(bucket, toCache, 300);
-              }
-            }
-          }),
-        );
-      } catch {
-        // klien fallback /api/media/[id]
+  if (mediaToSign.size > 0) {
+    try {
+      const byBucket = new Map<string, Array<{ id: string; key: string }>>();
+      for (const [id, item] of mediaToSign.entries()) {
+        const list = byBucket.get(item.bucket) ?? [];
+        list.push({ id, key: item.key });
+        byBucket.set(item.bucket, list);
       }
-    })(),
-  ]);
+      await Promise.all(
+        Array.from(byBucket.entries()).map(async ([bucket, items]) => {
+          const keys = items.map((x) => x.key);
+          const byKey = new Map(items.map((x) => [x.key, x.id]));
+          const { hits, misses } = batchGetCachedSignedUrls(bucket, keys);
+
+          for (const [key, url] of hits.entries()) {
+            const id = byKey.get(key);
+            if (id) signedUrlMap.set(id, url);
+          }
+
+          if (misses.length === 0) return;
+
+          const supabase = getSupabaseAdmin();
+          const { data, error } = await supabase.storage
+            .from(bucket)
+            .createSignedUrls(misses, 300);
+          if (!error && data) {
+            const toCache: Array<{ key: string; url: string }> = [];
+            for (let i = 0; i < data.length; i++) {
+              const res = data[i] as {
+                signedUrl?: string;
+                path?: string;
+              } | null;
+              if (!res?.signedUrl) continue;
+              const key = res.path ?? misses[i];
+              const id = byKey.get(key);
+              if (id) signedUrlMap.set(id, res.signedUrl);
+              if (key) toCache.push({ key, url: res.signedUrl });
+            }
+            if (toCache.length > 0) {
+              batchSetCachedSignedUrls(bucket, toCache, 300);
+            }
+          }
+        }),
+      );
+    } catch {
+      // klien fallback /api/media/[id]
+    }
+  }
 
   const toRef = (m: {
     id: string;
@@ -759,10 +1414,11 @@ export async function getSessionForReader(
   });
 
   const pagesWithMcq: SessionReaderPage[] = pages.map((page) => {
-    const imagesAll = page.media.filter((m) => m.kind === MediaKind.IMAGE);
+    const pageMedia = mediaByPage.get(page.id) ?? [];
+    const imagesAll = pageMedia.filter((m) => m.kind === MediaKind.IMAGE);
     const personalized = imagesAll.filter((m) => m.studentId === studentId);
     const shared = imagesAll.filter((m) => m.studentId == null);
-    const sharedAudio = page.media.filter(
+    const sharedAudio = pageMedia.filter(
       (m) => m.kind === MediaKind.AUDIO && m.studentId == null,
     );
 
@@ -775,26 +1431,12 @@ export async function getSessionForReader(
           id: img.id,
           altText: img.altText,
           sortOrder: img.sortOrder,
-          url: img.studentId === studentId ? (signedUrlMap.get(img.id) ?? null) : null,
+          url:
+            img.studentId === studentId
+              ? (signedUrlMap.get(img.id) ?? null)
+              : null,
         };
       }
-    }
-
-    let mcq: SessionPageMcq | null = null;
-    if (page.mcq) {
-      mcq = {
-        id: page.mcq.id,
-        prompt: page.mcq.prompt,
-        promptImageUrl: page.mcq.promptImageKey
-          ? (mcqUrlMap.get(page.mcq.promptImageKey) ?? null)
-          : null,
-        choices: page.mcq.choices.map((c) => ({
-          key: c.key,
-          labelText: c.labelText,
-          imageUrl: c.imageKey ? (mcqUrlMap.get(c.imageKey) ?? null) : null,
-        })),
-        selectedKey: page.mcq.responses[0]?.selectedKey ?? null,
-      };
     }
 
     return {
@@ -806,7 +1448,7 @@ export async function getSessionForReader(
       portraitsByStudentId,
       storyImages: shared.map(toRef),
       storyAudios: sharedAudio.map(toRef),
-      mcq,
+      mcq: null,
     };
   });
 
@@ -814,12 +1456,16 @@ export async function getSessionForReader(
     id: session.id,
     startedAt: session.startedAt,
     endedAt: session.endedAt,
+    phase: session.phase,
+    currentPageIndex: session.currentPageIndex,
+    currentCategoryId: session.currentCategoryId,
     student: session.student,
     studentOptions,
     story: {
       id: session.story.id,
       title: session.story.title,
       categoryName: session.story.category.name,
+      categoryId: session.story.categoryId,
     },
     availableStories,
     pages: pagesWithMcq,

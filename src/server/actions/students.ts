@@ -184,10 +184,20 @@ export async function listStudentsForViewer(
   return toListResult(items, meta);
 }
 
+export type StudentSessionStartStatus = "idle" | "open" | "done";
+
+export type StudentForSessionStart = {
+  id: string;
+  initials: string;
+  displayName: string;
+  /** Status sesi terbaru murid (untuk warna kartu Mulai). */
+  sessionStatus: StudentSessionStartStatus;
+};
+
 /** Compact active list for session start dropdown (capped). */
 /** Deduped per RSC request (filter + form mulai sesi). */
 export const listActiveStudentsForSession = cache(async (): Promise<
-  Array<{ id: string; initials: string; displayName: string }>
+  StudentForSessionStart[]
 > => {
   const user = await requireSession();
 
@@ -210,7 +220,7 @@ export const listActiveStudentsForSession = cache(async (): Promise<
     return [];
   }
 
-  return prisma.student.findMany({
+  const students = await prisma.student.findMany({
     where: {
       status: StudentStatus.ACTIVE,
       ...(allowedStudentIds !== null ? { id: { in: allowedStudentIds } } : {}),
@@ -219,6 +229,26 @@ export const listActiveStudentsForSession = cache(async (): Promise<
     orderBy: { initials: "asc" },
     take: 50,
   });
+
+  if (students.length === 0) return [];
+
+  const latestSessions = await prisma.learningSession.findMany({
+    where: { studentId: { in: students.map((s) => s.id) } },
+    orderBy: { startedAt: "desc" },
+    distinct: ["studentId"],
+    select: { studentId: true, endedAt: true },
+  });
+  const statusByStudent = new Map(
+    latestSessions.map((row) => [
+      row.studentId,
+      row.endedAt ? ("done" as const) : ("open" as const),
+    ]),
+  );
+
+  return students.map((s) => ({
+    ...s,
+    sessionStatus: statusByStudent.get(s.id) ?? "idle",
+  }));
 });
 
 export type StudentDetail = Omit<Student, "adminNotes" | "allergies"> & {

@@ -6,7 +6,7 @@ import { Pool } from "pg";
  * Bump when Prisma schema fields change so dev HMR drops a stale client
  * (otherwise Turbopack keeps an old PrismaClient and throws Unknown field).
  */
-const PRISMA_SCHEMA_REV = "perf-indexes-v6";
+const PRISMA_SCHEMA_REV = "session-phase-quiz-v13";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -21,14 +21,31 @@ function createPool(): Pool {
       "DATABASE_URL is not set. Set it in Vercel → Settings → Environment Variables.",
     );
   }
-  return new Pool({
+  const pool = new Pool({
     connectionString,
-    // Supabase transaction pooler: keep a small warm pool (avoid ~1s reconnect)
+    // Supabase transaction pooler: small warm pool; keepAlive drops dead sockets
     max: 5,
-    idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 20_000,
+    connectionTimeoutMillis: 30_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
     allowExitOnIdle: false,
   });
+  pool.on("error", (err) => {
+    console.error("[pg] idle client error:", err.message);
+  });
+  return pool;
+}
+
+function discardPoolAndClient(): void {
+  const oldClient = globalForPrisma.prisma;
+  const oldPool = globalForPrisma.pgPool;
+  globalForPrisma.prisma = undefined;
+  globalForPrisma.pgPool = undefined;
+  globalForPrisma.prismaSchemaRev = undefined;
+  // shortcut: fire-and-forget teardown; next getPrismaClient makes a fresh pool
+  if (oldClient) void oldClient.$disconnect().catch(() => undefined);
+  if (oldPool) void oldPool.end().catch(() => undefined);
 }
 
 function createPrismaClient(): PrismaClient {
@@ -47,8 +64,7 @@ function getPrismaClient(): PrismaClient {
     globalForPrisma.prisma &&
     globalForPrisma.prismaSchemaRev !== PRISMA_SCHEMA_REV
   ) {
-    void globalForPrisma.prisma.$disconnect().catch(() => undefined);
-    globalForPrisma.prisma = undefined;
+    discardPoolAndClient();
   }
 
   if (!globalForPrisma.prisma) {

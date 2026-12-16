@@ -28,6 +28,7 @@ const parentLinkFindMany = vi.fn();
 const learningSessionCount = vi.fn();
 const learningSessionFindMany = vi.fn();
 const learningSessionFindUnique = vi.fn();
+const mediaAssetFindMany = vi.fn();
 const userPreferenceFindUnique = vi.fn();
 const storyCategoryFindUnique = vi.fn();
 const userFindUnique = vi.fn();
@@ -85,6 +86,9 @@ vi.mock("@/lib/db", () => ({
       count: (...args: unknown[]) => learningSessionCount(...args),
       findMany: (...args: unknown[]) => learningSessionFindMany(...args),
       findUnique: (...args: unknown[]) => learningSessionFindUnique(...args),
+    },
+    mediaAsset: {
+      findMany: (...args: unknown[]) => mediaAssetFindMany(...args),
     },
     userPreference: {
       findUnique: (...args: unknown[]) => userPreferenceFindUnique(...args),
@@ -191,8 +195,8 @@ describe("Query Performance & Caching Enhancements", () => {
     });
   });
 
-  describe("getSessionForReader: single unified database query", () => {
-    it("fetches session with nested pages and observations in a single findUnique call", async () => {
+  describe("getSessionForReader: pages + windowed media", () => {
+    it("loads pages without nested media, then media only for current ±1", async () => {
       requireSession.mockResolvedValue({
         id: "therapist-1",
         role: "TERAPIS",
@@ -203,14 +207,15 @@ describe("Query Performance & Caching Enhancements", () => {
         textSize: "MD",
         audioEnabled: true,
       });
-      listActiveStudentsForSessionMock.mockResolvedValue([
-        { id: VALID_STUDENT_A, initials: "ALY", displayName: "Alya" },
-      ]);
+      mediaAssetFindMany.mockResolvedValue([]);
 
       learningSessionFindUnique.mockResolvedValue({
         id: VALID_SESSION_ID,
         startedAt: new Date(),
         endedAt: null,
+        phase: "DOMAIN",
+        currentPageIndex: 0,
+        currentCategoryId: null,
         studentId: VALID_STUDENT_A,
         storyId: "story-1",
         ledByUserId: "therapist-1",
@@ -218,14 +223,14 @@ describe("Query Performance & Caching Enhancements", () => {
         story: {
           id: "story-1",
           title: "Cerita Bersama",
+          categoryId: "cat-1",
           category: { name: "Sosial" },
           pages: [
             {
               id: "page-1",
               sortOrder: 1,
+              title: "",
               bodyText: "Halaman satu",
-              media: [],
-              mcq: null,
             },
           ],
         },
@@ -244,10 +249,20 @@ describe("Query Performance & Caching Enhancements", () => {
       expect(learningSessionFindUnique).toHaveBeenCalledTimes(1);
       const callSelect = learningSessionFindUnique.mock.calls[0]?.[0]?.select;
       expect(callSelect.story.select.pages).toBeDefined();
+      expect(callSelect.story.select.pages.select.media).toBeUndefined();
       expect(callSelect.observations).toBeDefined();
+      expect(mediaAssetFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { pageId: { in: ["page-1"] } },
+        }),
+      );
+      expect(listActiveStudentsForSessionMock).not.toHaveBeenCalled();
 
       expect(session.id).toBe(VALID_SESSION_ID);
       expect(session.pages).toHaveLength(1);
+      expect(session.studentOptions).toEqual([
+        { id: VALID_STUDENT_A, initials: "ALY", displayName: "Alya" },
+      ]);
       expect(session.observations).toHaveLength(1);
     });
   });

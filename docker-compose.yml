@@ -20,6 +20,8 @@ services:
       NODE_ENV: development
       HOSTNAME: 0.0.0.0
       PORT: "5173"
+      # Hindari TUI upgrade Next.js yang menghentikan/menyembunyikan log di Docker
+      CI: "1"
       WATCHPACK_POLLING: "true"
       CHOKIDAR_USEPOLLING: "true"
       NEXT_TELEMETRY_DISABLED: "1"

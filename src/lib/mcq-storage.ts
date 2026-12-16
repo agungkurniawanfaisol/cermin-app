@@ -31,6 +31,18 @@ export function pageMcqChoiceKey(
   return `stories/${storyId}/pages/${pageId}/mcq/choice-${choiceKey}-${randomUUID()}.${ext}`;
 }
 
+export function assessmentPromptKey(userId: string, ext: string): string {
+  return `assessments/${userId}/prompt-${randomUUID()}.${ext}`;
+}
+
+export function assessmentChoiceKey(
+  userId: string,
+  choiceKey: string,
+  ext: string,
+): string {
+  return `assessments/${userId}/choice-${choiceKey}-${randomUUID()}.${ext}`;
+}
+
 export async function createMcqImageSignedUrl(
   storageKey: string,
 ): Promise<{ ok: true; url: string } | { ok: false; error: string }> {

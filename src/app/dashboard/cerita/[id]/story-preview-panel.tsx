@@ -97,6 +97,8 @@ export function StoryPreviewPanel({ title, pages, students }: Props) {
   if (!current) return null;
 
   const { page, media } = current;
+  const hasLeftImage =
+    Boolean(media.portraitImage) || media.storyImages.length > 0;
 
   return (
     <div className="w-full overflow-hidden rounded-xl border-2 border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-ground,#eef3f0)]">
@@ -104,7 +106,6 @@ export function StoryPreviewPanel({ title, pages, students }: Props) {
         Pratinjau mode belajar. Tidak menyimpan sesi.
       </p>
 
-      {/* Satu scroll di dalam panel pratinjau */}
       <div
         className="belajar-root flex w-full flex-col overflow-y-auto"
         style={{ maxHeight: "min(85dvh, 44rem)" }}
@@ -169,73 +170,68 @@ export function StoryPreviewPanel({ title, pages, students }: Props) {
 
         <div className="belajar-book">
           <article className="belajar-book__page" aria-label="Halaman cerita">
-            <div className="flex flex-col gap-4 px-4 pb-4 sm:px-6">
-              <div className="grid gap-4 md:grid-cols-2 md:items-stretch md:gap-6">
-                <div className="belajar-portrait p-3 sm:p-4">
-                  {media.portraitImage ? (
-                    <PageImage
-                      key={`${media.portraitImage.id}-${studentId}`}
-                      image={media.portraitImage}
-                      variant="portrait"
-                    />
-                  ) : (
-                    <p
-                      className="max-w-xs text-center text-base text-[#5c6b73]"
-                      role="status"
-                    >
-                      Belum ada foto murid untuk halaman ini.
-                    </p>
-                  )}
-                </div>
-                <div className="belajar-page-card flex min-h-0 flex-col justify-center p-4 sm:p-5 md:min-h-[min(72dvh,36rem)]">
-                  <p className="whitespace-pre-wrap text-2xl leading-relaxed text-[#1f2933] sm:text-3xl">
-                    {page.bodyText?.trim()
-                      ? page.bodyText
-                      : "Halaman ini belum ada teks."}
-                  </p>
-                </div>
-              </div>
-              {media.storyImages.length > 0 ? (
-                <div className="belajar-page-card space-y-4 p-4 sm:p-5">
-                  <p className="text-sm font-semibold tracking-wide text-[#5c6b73] uppercase">
-                    Cerita
-                  </p>
-                  {media.storyImages.map((image) => (
-                    <PageImage key={image.id} image={image} variant="story" />
-                  ))}
-                </div>
-              ) : null}
-
-              {page.title || page.bodyText || media.storyAudios.length > 0 ? (
-                <div className="flex justify-center pt-2">
-                  <PageAudioDock
-                    title={page.title}
-                    bodyText={page.bodyText}
-                    audios={media.storyAudios}
+            <div className="grid gap-4 px-4 pb-4 sm:px-6 md:grid-cols-2 md:items-stretch md:gap-6">
+              <div className="belajar-portrait flex flex-col items-center justify-center gap-2 p-3 sm:p-4">
+                {media.portraitImage ? (
+                  <PageImage
+                    key={`${media.portraitImage.id}-${studentId}`}
+                    image={media.portraitImage}
+                    variant="portrait"
                   />
-                </div>
-              ) : null}
+                ) : null}
+                {media.storyImages.map((image) => (
+                  <PageImage key={image.id} image={image} variant="story" />
+                ))}
+                {!hasLeftImage ? (
+                  <p
+                    className="max-w-xs text-center text-base text-[#5c6b73]"
+                    role="status"
+                  >
+                    Belum ada foto untuk halaman ini.
+                  </p>
+                ) : null}
+              </div>
+              <div className="belajar-page-card flex min-h-0 flex-col justify-center p-4 sm:p-5">
+                <p className="whitespace-pre-wrap text-center text-2xl leading-relaxed text-[#1f2933] sm:text-3xl">
+                  {page.bodyText?.trim()
+                    ? page.bodyText
+                    : "Halaman ini belum ada teks."}
+                </p>
+              </div>
             </div>
+
+            {page.title || page.bodyText || media.storyAudios.length > 0 ? (
+              <div className="flex justify-center px-4 pb-4 pt-2 sm:px-6">
+                <PageAudioDock
+                  title={page.title}
+                  bodyText={page.bodyText}
+                  audios={media.storyAudios}
+                  iconOnly
+                />
+              </div>
+            ) : null}
           </article>
         </div>
 
         <nav className="belajar-nav-sticky" aria-label="Navigasi pratinjau">
-          <div className="flex flex-col gap-3 px-4 sm:flex-row sm:justify-center sm:gap-4 sm:px-6">
+          <div className="flex items-center justify-center gap-3 px-4 sm:px-6">
             <button
               type="button"
               onClick={() => goToPage(pageIndex - 1)}
               disabled={pageIndex === 0}
-              className="inline-flex min-h-14 w-full items-center justify-center rounded-2xl border-2 border-[var(--belajar-line,#c5d4cc)] bg-white px-6 py-3 text-xl font-semibold text-[#1f2933] disabled:opacity-40 sm:w-auto sm:min-w-[10rem] sm:text-2xl"
+              aria-label="Sebelumnya"
+              className="inline-flex size-11 items-center justify-center rounded-xl border-2 border-[var(--belajar-line,#c5d4cc)] bg-white text-[#1f2933] disabled:opacity-40"
             >
-              Sebelumnya
+              ←
             </button>
             <button
               type="button"
               onClick={() => goToPage(pageIndex + 1)}
               disabled={pageIndex >= total - 1}
-              className="inline-flex min-h-14 w-full items-center justify-center rounded-2xl border-2 border-[#3d7c6b] bg-[#3d7c6b] px-6 py-3 text-xl font-semibold text-white disabled:opacity-40 sm:w-auto sm:min-w-[10rem] sm:text-2xl"
+              aria-label="Berikutnya"
+              className="inline-flex size-11 items-center justify-center rounded-xl border-2 border-[#3d7c6b] bg-[#3d7c6b] text-white disabled:opacity-40"
             >
-              Berikutnya
+              →
             </button>
           </div>
         </nav>

@@ -9,6 +9,7 @@ import * as sessionsModule from "@/server/actions/sessions";
 
 const pushMock = vi.fn();
 const historyPushState = vi.fn();
+const startOrResumeStudentSession = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
@@ -17,6 +18,16 @@ vi.mock("next/navigation", () => ({
   }),
   usePathname: () => "/sesi/mulai",
 }));
+
+vi.mock("@/server/actions/sessions", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/server/actions/sessions")>();
+  return {
+    ...actual,
+    startOrResumeStudentSession: (...args: unknown[]) =>
+      startOrResumeStudentSession(...args),
+  };
+});
 
 describe("Session start — entry + fullscreen wizard", () => {
   afterEach(() => {
@@ -72,7 +83,12 @@ describe("Session start — entry + fullscreen wizard", () => {
     },
   ];
 
-  it("entry card initials navigates with studentId", () => {
+  it("entry card initials calls startOrResume then hub", async () => {
+    startOrResumeStudentSession.mockResolvedValue({
+      ok: true,
+      data: { id: "session-hub-1", resumed: false },
+    });
+
     render(
       <SessionStartEntry
         hasStudents
@@ -82,9 +98,12 @@ describe("Session start — entry + fullscreen wizard", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: /Mulai sesi untuk BUD/i }));
-    expect(pushMock).toHaveBeenCalledWith(
-      "/sesi/mulai?step=category&studentId=student-2",
-    );
+    await waitFor(() => {
+      expect(startOrResumeStudentSession).toHaveBeenCalledWith({
+        studentId: "student-2",
+      });
+      expect(pushMock).toHaveBeenCalledWith("/sesi/jalankan/session-hub-1");
+    });
   });
 
   it("category click jumps to preview with first story and keeps studentId", () => {

@@ -1,13 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import {
-  ChevronDown,
-  CircleHelp,
-  ImageIcon,
-  Type,
-  UserRound,
-} from "lucide-react";
+import { ChevronDown, ImageIcon, Type } from "lucide-react";
 import {
   createStoryPage,
   deleteStoryPage,
@@ -26,12 +20,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import {
   PageMediaUploader,
-  type MediaFocusSection,
   type PageMediaItem,
   type PageMediaUploaderHandle,
-  type StudentOption,
 } from "./page-media-uploader";
-import { PageMcqEditor, type PageMcqSeed } from "./page-mcq-editor";
 
 type PageItem = {
   id: string;
@@ -39,12 +30,11 @@ type PageItem = {
   title: string;
   bodyText: string;
   media: PageMediaItem[];
-  mcq: PageMcqSeed;
 };
 
 type PageDraft = { title: string; bodyText: string };
 
-type PageTab = "teks" | "foto" | "ilustrasi" | "tambahan" | "soal";
+type PageTab = "teks" | "gambar";
 
 type EditorCache = {
   pages: PageItem[];
@@ -64,36 +54,9 @@ const PAGE_TABS: Array<{
   label: string;
   short: string;
   icon: typeof Type;
-  mediaFocus?: MediaFocusSection;
 }> = [
   { value: "teks", label: "Judul & Deskripsi", short: "Teks", icon: Type },
-  {
-    value: "foto",
-    label: "Foto Murid",
-    short: "Foto",
-    icon: UserRound,
-    mediaFocus: "portrait",
-  },
-  {
-    value: "ilustrasi",
-    label: "Ilustrasi",
-    short: "Ilustrasi",
-    icon: ImageIcon,
-    mediaFocus: "illustration",
-  },
-  {
-    value: "tambahan",
-    label: "Tambahan",
-    short: "Tambahan",
-    icon: ImageIcon,
-    mediaFocus: "extra",
-  },
-  {
-    value: "soal",
-    label: "Soal",
-    short: "Soal",
-    icon: CircleHelp,
-  },
+  { value: "gambar", label: "Gambar", short: "Gambar", icon: ImageIcon },
 ];
 
 function cx(...parts: Array<string | false | null | undefined>) {
@@ -156,7 +119,6 @@ function mergePages(
       title: existing.title,
       bodyText: existing.bodyText,
       media: mergeMedia(existing.media, sp.media),
-      mcq: existing.mcq ?? sp.mcq,
     });
   }
 
@@ -194,7 +156,8 @@ function hydrateFromCache(
   if (openIds.length === 0 && pages[0]) openIds.push(pages[0].id);
   const pageTabs: Record<string, PageTab> = {};
   for (const [id, tab] of Object.entries(cached.pageTabs ?? {})) {
-    if (pageIds.has(id)) pageTabs[id] = tab;
+    if (!pageIds.has(id)) continue;
+    pageTabs[id] = normalizePageTab(tab);
   }
 
   return { pages, drafts, openIds, pageTabs };
@@ -206,25 +169,23 @@ function pagesSignature(pages: PageItem[]): string {
     .join("|");
 }
 
-function isPageTab(value: string): value is PageTab {
-  return (
-    value === "teks" ||
-    value === "foto" ||
-    value === "ilustrasi" ||
-    value === "tambahan" ||
-    value === "soal"
-  );
+/** Tab lama (foto/ilustrasi/tambahan/soal) → teks | gambar. */
+function normalizePageTab(value: string): PageTab {
+  if (value === "gambar" || value === "ilustrasi" || value === "tambahan" || value === "foto") {
+    return "gambar";
+  }
+  return "teks";
 }
 
 export function PagesEditor({
   storyId,
   pages: initialPages,
-  students,
   readOnly,
 }: {
   storyId: string;
   pages: PageItem[];
-  students: StudentOption[];
+  /** @deprecated Diabaikan — personalisasi foto murid dihapus dari CMS. */
+  students?: unknown;
   readOnly: boolean;
 }) {
   const mediaRefs = useRef<Record<string, PageMediaUploaderHandle | null>>({});
@@ -357,7 +318,6 @@ export function PagesEditor({
             title: "",
             bodyText: "",
             media: [] as PageMediaItem[],
-            mcq: null,
           },
         ];
       });
@@ -474,7 +434,7 @@ export function PagesEditor({
             Halaman cerita
           </h2>
           <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
-            Per halaman: teks, foto murid, ilustrasi, dan opsional soal (suara dibaca otomatis dari teks).
+            Per halaman: teks, foto murid (kiri), dan ilustrasi. Suara dibaca otomatis dari teks. Soal asesmen di menu Asesmen.
             Satu tombol Simpan mengunggah media yang sudah dipilih.
           </p>
         </div>
@@ -512,12 +472,6 @@ export function PagesEditor({
             bodyText: page.bodyText ?? "",
           });
           const activeTab = getTab(page.id);
-          const mediaFocus: MediaFocusSection =
-            activeTab === "foto"
-              ? "portrait"
-              : activeTab === "ilustrasi"
-                ? "illustration"
-                : "extra";
           const previewTitle = draft.title.trim();
           const previewBody = draft.bodyText.trim();
           const preview =
@@ -615,8 +569,7 @@ export function PagesEditor({
                     value={activeTab}
                     onValueChange={(next) => {
                       if (next == null) return;
-                      const value = String(next);
-                      if (isPageTab(value)) setTab(page.id, value);
+                      setTab(page.id, normalizePageTab(String(next)));
                     }}
                     className="w-full gap-4"
                   >
@@ -678,41 +631,21 @@ export function PagesEditor({
                           placeholder="Teks cerita yang dibaca bersama anak"
                         />
                         <p className="text-xs text-[var(--cermin-muted,#5c6b73)]">
-                          Teks ini tampil di sisi kanan child mode.
+                          Teks tampil di sisi kanan child mode (gambar di kiri).
                         </p>
                       </div>
                     </TabsContent>
 
                     {/* Panel kosong agar tab media tetap valid; uploader di luar agar tidak unmount */}
-                    <TabsContent value="foto" className="sr-only" />
-                    <TabsContent value="ilustrasi" className="sr-only" />
-                    <TabsContent value="tambahan" className="sr-only" />
-
-                    <TabsContent
-                      value="soal"
-                      className="mt-1 outline-none"
-                    >
-                      <PageMcqEditor
-                        pageId={page.id}
-                        seed={page.mcq}
-                        readOnly={readOnly}
-                        onChanged={(mcq) =>
-                          setPages((prev) =>
-                            prev.map((p) =>
-                              p.id === page.id ? { ...p, mcq } : p,
-                            ),
-                          )
-                        }
-                      />
-                    </TabsContent>
+                    <TabsContent value="gambar" className="sr-only" />
                   </Tabs>
 
                   <div
                     className={cx(
                       "mt-4",
-                      (activeTab === "teks" || activeTab === "soal") && "hidden",
+                      activeTab === "teks" && "hidden",
                     )}
-                    aria-hidden={activeTab === "teks" || activeTab === "soal"}
+                    aria-hidden={activeTab === "teks"}
                   >
                     <PageMediaUploader
                       ref={(handle) => {
@@ -721,9 +654,7 @@ export function PagesEditor({
                       storyId={storyId}
                       pageId={page.id}
                       media={page.media}
-                      students={students}
                       readOnly={readOnly}
-                      focusSection={mediaFocus}
                       onMediaChange={(media) => setPageMedia(page.id, media)}
                     />
                   </div>
