@@ -7,6 +7,7 @@ import {
   requireSession,
 } from "@/server/policies/access";
 import { getStudentDetail } from "@/server/actions/students";
+import { getStudentLearningReport } from "@/server/queries/student-report";
 import { StudentAvatarUploader } from "@/components/dashboard/student-avatar-uploader";
 import { AssignTherapistForm } from "./assign-therapist-form";
 import { EditStudentProfileForm } from "./edit-student-profile-form";
@@ -16,6 +17,8 @@ import {
   UnlinkParentButton,
 } from "./assignment-actions";
 import { ArchiveStudentButton } from "./archive-student-button";
+import { StudentDetailTabs } from "./student-detail-tabs";
+import { StudentReportPanel } from "./student-report-panel";
 import { formatDateLongId, formatDateTimeId } from "@/lib/format-date";
 
 
@@ -33,7 +36,13 @@ function formatDateTime(value: Date): string {
   return formatDateTimeId(value);
 }
 
-async function MuridDetailContent({ id }: { id: string }) {
+async function MuridDetailContent({
+  id,
+  initialTab,
+}: {
+  id: string;
+  initialTab: "profil" | "laporan";
+}) {
   const user = await requireSession();
   if (user.role === "TERAPIS") redirect("/dashboard/sesi");
   const isAdmin = user.role === "ADMIN";
@@ -41,67 +50,31 @@ async function MuridDetailContent({ id }: { id: string }) {
   let student;
   let therapists: Array<{ id: string; name: string; email: string }> = [];
   let parents: Array<{ id: string; name: string; email: string }> = [];
-  let personalizedMedia: Array<{
-    id: string;
-    kind: string;
-    altText: string | null;
-    story: {
-      id: string;
-      title: string;
-      status: string;
-      category: { name: string };
-    } | null;
-    page: { sortOrder: number } | null;
-  }> = [];
+  let report;
   try {
-    const [
-      studentResult,
-      therapistResult,
-      parentResult,
-      personalizedMediaResult,
-    ] = await Promise.all([
-      getStudentDetail(id),
-      isAdmin
-        ? prisma.user.findMany({
-            where: { role: UserRole.TERAPIS, status: UserStatus.ACTIVE },
-            select: { id: true, name: true, email: true },
-            orderBy: { name: "asc" },
-          })
-        : Promise.resolve([]),
-      isAdmin
-        ? prisma.user.findMany({
-            where: { role: UserRole.ORANG_TUA, status: UserStatus.ACTIVE },
-            select: { id: true, name: true, email: true },
-            orderBy: { name: "asc" },
-          })
-        : Promise.resolve([]),
-      prisma.mediaAsset.findMany({
-        where: { studentId: id },
-        select: {
-          id: true,
-          kind: true,
-          altText: true,
-          story: {
-            select: {
-              id: true,
-              title: true,
-              status: true,
-              category: { select: { name: true } },
-            },
-          },
-          page: {
-            select: {
-              sortOrder: true,
-            },
-          },
-        },
-        orderBy: { createdAt: "desc" },
-      }),
-    ]);
+    const [studentResult, therapistResult, parentResult, reportResult] =
+      await Promise.all([
+        getStudentDetail(id),
+        isAdmin
+          ? prisma.user.findMany({
+              where: { role: UserRole.TERAPIS, status: UserStatus.ACTIVE },
+              select: { id: true, name: true, email: true },
+              orderBy: { name: "asc" },
+            })
+          : Promise.resolve([]),
+        isAdmin
+          ? prisma.user.findMany({
+              where: { role: UserRole.ORANG_TUA, status: UserStatus.ACTIVE },
+              select: { id: true, name: true, email: true },
+              orderBy: { name: "asc" },
+            })
+          : Promise.resolve([]),
+        getStudentLearningReport(id),
+      ]);
     student = studentResult;
     therapists = therapistResult;
     parents = parentResult;
-    personalizedMedia = personalizedMediaResult;
+    report = reportResult;
   } catch (error) {
     if (error instanceof AuthzError) {
       if (error.status === 404) notFound();
@@ -113,65 +86,11 @@ async function MuridDetailContent({ id }: { id: string }) {
   const activeLinks = student.parentLinks.filter((l) => l.isActive);
   const inactiveLinks = student.parentLinks.filter((l) => !l.isActive);
 
-  const storyMap = new Map<
-    string,
-    {
-      id: string;
-      title: string;
-      status: string;
-      categoryName: string;
-      mediaCount: number;
-    }
-  >();
-  for (const m of personalizedMedia) {
-    if (!m.story) continue;
-    const existing = storyMap.get(m.story.id);
-    if (existing) {
-      existing.mediaCount += 1;
-    } else {
-      storyMap.set(m.story.id, {
-        id: m.story.id,
-        title: m.story.title,
-        status: m.story.status,
-        categoryName: m.story.category.name,
-        mediaCount: 1,
-      });
-    }
-  }
-  const personalizedStories = Array.from(storyMap.values());
-  return (
-    <main className="w-full flex-1 space-y-8 px-4 py-6 sm:px-6 sm:py-8 md:px-8 lg:px-10">
+  const profil = (
+    <div className="space-y-8">
       <div>
-        <Link
-          href="/dashboard/murid"
-          className="text-sm text-[var(--cermin-accent,#3d7c6b)] hover:underline"
-        >
-          ← Kembali ke daftar murid
-        </Link>
-        <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-2">
-            <p className="text-sm font-medium tracking-wide text-[var(--cermin-accent,#3d7c6b)] uppercase">
-              CERMIN
-            </p>
-            <h1 className="text-3xl font-semibold text-[var(--text,#1f2933)]">
-              {student.initials}
-            </h1>
-            <p className="text-sm text-[var(--cermin-muted,#5c6b73)]">
-              Status: {STATUS_LABEL[student.status] ?? student.status} · Lahir:{" "}
-              {formatDate(student.dateOfBirth)}
-              {student.phone ? ` · ${student.phone}` : ""}
-            </p>
-          </div>
-          {isAdmin && student.status === "ACTIVE" ? (
-            <ArchiveStudentButton
-              studentId={student.id}
-              displayName={student.initials}
-            />
-          ) : null}
-        </div>
-
         <section
-          className="mt-6 space-y-3"
+          className="space-y-3"
           aria-labelledby="foto-profil-keluarga-heading"
         >
           <div>
@@ -364,78 +283,6 @@ async function MuridDetailContent({ id }: { id: string }) {
           />
         </section>
       ) : null}
-
-      <section className="space-y-4" aria-labelledby="cerita-media-heading">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2
-              id="cerita-media-heading"
-              className="text-lg font-semibold text-[var(--text,#1f2933)]"
-            >
-              Cerita & Personalisasi Media Murid
-            </h2>
-            <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
-              Cerita sosial yang memiliki foto personalisasi murid{" "}
-              {student.initials} (CERMIN: CERita MIRip Aku).
-            </p>
-          </div>
-          <Link
-            href="/dashboard/cerita"
-            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--cermin-border,#d9e2ec)] bg-white px-4 py-2 text-sm font-medium text-[var(--text,#1f2933)] hover:bg-[var(--bg,#f7f4ef)]"
-          >
-            Katalog Cerita
-          </Link>
-        </div>
-
-        {personalizedStories.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[var(--cermin-border,#d9e2ec)] bg-white p-6 text-center">
-            <p className="text-sm font-medium text-[var(--text,#1f2933)]">
-              Belum ada foto personalisasi di cerita sosial
-            </p>
-            <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
-              Unggah foto murid {student.initials} pada halaman cerita di menu
-              Cerita agar foto dirinya muncul saat sesi belajar.
-            </p>
-          </div>
-        ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {personalizedStories.map((story) => (
-              <li
-                key={story.id}
-                className="cermin-hover-card flex flex-col justify-between rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-white p-4"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-[var(--cermin-muted,#5c6b73)]">
-                      {story.categoryName}
-                    </span>
-                    <span className="inline-flex items-center rounded-full bg-[var(--cermin-accent-soft,#e6f2ee)] px-2.5 py-0.5 text-xs font-semibold text-[var(--cermin-accent,#3d7c6b)]">
-                      {story.mediaCount} foto murid
-                    </span>
-                  </div>
-                  <h3 className="mt-2 font-semibold text-[var(--text,#1f2933)]">
-                    {story.title}
-                  </h3>
-                </div>
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--cermin-border,#d9e2ec)] pt-3">
-                  <Link
-                    href={`/dashboard/cerita/${story.id}`}
-                    className="inline-flex min-h-10 items-center text-xs font-medium text-[var(--cermin-accent,#3d7c6b)] hover:underline"
-                  >
-                    Detail cerita →
-                  </Link>
-                  <Link
-                    href={`/dashboard/sesi?tab=riwayat&studentId=${student.id}`}
-                    className="inline-flex min-h-10 items-center text-xs font-medium text-[var(--text,#1f2933)] hover:underline"
-                  >
-                    Mulai sesi belajar →
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
 
       <section className="space-y-4">
         <h2 className="text-lg font-semibold text-[var(--text,#1f2933)]">
@@ -647,25 +494,74 @@ async function MuridDetailContent({ id }: { id: string }) {
           </table>
         </div>
       </section>
+    </div>
+  );
+
+  return (
+    <main className="w-full flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8 md:px-8 lg:px-10">
+      <div>
+        <Link
+          href="/dashboard/murid"
+          className="text-sm text-[var(--cermin-accent,#3d7c6b)] hover:underline"
+        >
+          ← Kembali ke daftar murid
+        </Link>
+        <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2">
+            <p className="text-sm font-medium tracking-wide text-[var(--cermin-accent,#3d7c6b)] uppercase">
+              CERMIN
+            </p>
+            <h1 className="text-3xl font-semibold text-[var(--text,#1f2933)]">
+              {student.initials}
+            </h1>
+            <p className="text-sm text-[var(--cermin-muted,#5c6b73)]">
+              Status: {STATUS_LABEL[student.status] ?? student.status} · Lahir:{" "}
+              {formatDate(student.dateOfBirth)}
+              {student.phone ? ` · ${student.phone}` : ""}
+            </p>
+          </div>
+          {isAdmin && student.status === "ACTIVE" ? (
+            <ArchiveStudentButton
+              studentId={student.id}
+              displayName={student.initials}
+            />
+          ) : null}
+        </div>
+      </div>
+
+      <StudentDetailTabs
+        initialTab={initialTab}
+        profil={profil}
+        laporan={
+          <StudentReportPanel
+            report={report}
+            studentLabel={student.initials}
+          />
+        }
+      />
     </main>
   );
 }
 
 export default async function MuridDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  return (
-    <MuridDetailLoader params={params} />
-  );
+  return <MuridDetailLoader params={params} searchParams={searchParams} />;
 }
 
 async function MuridDetailLoader({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { id } = await params;
-  return <MuridDetailContent id={id} />;
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const tabRaw = typeof sp.tab === "string" ? sp.tab : undefined;
+  const initialTab = tabRaw === "laporan" ? "laporan" : "profil";
+  return <MuridDetailContent id={id} initialTab={initialTab} />;
 }
