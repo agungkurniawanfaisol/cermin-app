@@ -28,6 +28,7 @@ Jangan mencampur chrome dashboard (sidebar padat, tabel) ke dalam child mode.
 5. Tanpa skor hukuman, negative scoring, atau leaderboard kompetitif.
 6. Motion hanya jika membantu orientasi (transisi halaman lembut, optional reduce-motion).
 7. **Wajib support mobile dan desktop** (mobile-first; touch target ~44px; tanpa overflow horizontal).
+8. **Dual skin (user-selectable):** default **CERMIN** (tenang); opsional **Klasik XP** (`html[data-theme="xp"]`) di semua permukaan. Bukan replace — keduanya tetap ada; preferensi di `UserPreference.uiSkin` + cookie `cermin-ui-skin`.
 
 ## 4. Tipografi
 
@@ -59,6 +60,8 @@ Jangan mencampur chrome dashboard (sidebar padat, tabel) ke dalam child mode.
 ```
 
 Hindari purple-glow / cream-terracotta AI clichés sebagai identitas utama; palet di atas netral-hijau tenang. Sesuaikan setelah brand final jika ada.
+
+Skin **XP** memetakan ulang token yang sama (Luna blue `#245edc`, beige `#ece9d8`, bevel/outset) lewat `[data-theme="xp"]` di `src/app/globals.css` — komponen tidak di-fork.
 
 ## 6. Spasi & kontrol
 

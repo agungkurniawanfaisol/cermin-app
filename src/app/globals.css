@@ -87,7 +87,8 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
+:root,
+[data-theme="cermin"] {
   /* CERMIN design tokens (docs/UI-DESIGN-SYSTEM.md)
      --cermin-* avoids clash with shadcn --accent/--muted (bg surfaces). */
   --bg: #f7f4ef;
@@ -133,6 +134,56 @@
   --sidebar-accent-foreground: var(--text);
   --sidebar-border: var(--cermin-border);
   --sidebar-ring: var(--focus);
+}
+
+/* Windows XP / Luna classic skin — user-selectable; does not replace CERMIN */
+[data-theme="xp"] {
+  --bg: #ece9d8;
+  --surface: #ffffff;
+  --text: #000000;
+  --cermin-muted: #404040;
+  --cermin-border: #0054e3;
+  --cermin-accent: #245edc;
+  --accent-soft: #c4d5f5;
+  --focus: #000080;
+  --danger: #c00000;
+  --success: #008000;
+
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --primary: var(--cermin-accent);
+  --primary-foreground: #ffffff;
+  --secondary: #d4d0c8;
+  --secondary-foreground: var(--text);
+  --muted: #d4d0c8;
+  --muted-foreground: var(--cermin-muted);
+  --accent: #c4d5f5;
+  --accent-foreground: var(--text);
+  --destructive: var(--danger);
+  --border: #808080;
+  --input: #808080;
+  --ring: var(--focus);
+  --radius: 0.125rem;
+  --sidebar: #ece9d8;
+  --sidebar-foreground: var(--text);
+  --sidebar-primary: var(--cermin-accent);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #c4d5f5;
+  --sidebar-accent-foreground: var(--text);
+  --sidebar-border: #808080;
+  --sidebar-ring: var(--focus);
+
+  --xp-title-top: #0a246a;
+  --xp-title-mid: #3a6ea5;
+  --xp-title-bot: #245edc;
+  --xp-face: #ece9d8;
+  --xp-face-light: #ffffff;
+  --xp-face-dark: #808080;
+  --xp-face-darker: #404040;
 }
 
 .dark {
@@ -965,5 +1016,93 @@ button.group .belajar-sound-viz {
     animation: none !important;
     opacity: 0.85 !important;
     transform: none !important;
+  }
+}
+
+/* ——— XP skin chrome (scoped; CERMIN unchanged) ——— */
+[data-theme="xp"] .belajar-root {
+  --belajar-ground: #3a6ea5;
+  --belajar-page: #ffffff;
+  --belajar-ink: #000000;
+  --belajar-quiet: #404040;
+  --belajar-line: #0054e3;
+  --belajar-accent: #245edc;
+  --belajar-accent-soft: #c4d5f5;
+  --belajar-focus: #000080;
+  background-color: var(--belajar-ground);
+  color: var(--belajar-ink);
+}
+
+[data-theme="xp"] .dashboard-chrome-topbar {
+  border-bottom: 2px solid var(--xp-face-darker) !important;
+  background: linear-gradient(
+    180deg,
+    var(--xp-title-top) 0%,
+    var(--xp-title-mid) 45%,
+    var(--xp-title-bot) 100%
+  ) !important;
+  color: #ffffff;
+}
+
+[data-theme="xp"] .dashboard-chrome-topbar a,
+[data-theme="xp"] .dashboard-chrome-topbar button,
+[data-theme="xp"] .dashboard-chrome-topbar span,
+[data-theme="xp"] .dashboard-chrome-topbar p {
+  color: inherit;
+}
+
+[data-theme="xp"] .dashboard-chrome-topbar button:hover {
+  background-color: color-mix(in srgb, #ffffff 18%, transparent) !important;
+}
+
+[data-theme="xp"] .dashboard-chrome-sidebar {
+  border-right: 2px solid var(--xp-face-dark) !important;
+  background: var(--xp-face) !important;
+  box-shadow: inset -1px 0 0 var(--xp-face-light);
+}
+
+[data-theme="xp"] .group\/button,
+[data-theme="xp"] button[data-slot="button"],
+[data-theme="xp"] [data-slot="button"] {
+  border-radius: 0.125rem !important;
+  border-style: outset !important;
+  border-width: 2px !important;
+  border-color: var(--xp-face-light) var(--xp-face-darker) var(--xp-face-darker)
+    var(--xp-face-light) !important;
+  box-shadow: none !important;
+}
+
+[data-theme="xp"] .group\/button:active:not(:disabled),
+[data-theme="xp"] button[data-slot="button"]:active:not(:disabled),
+[data-theme="xp"] [data-slot="button"]:active:not(:disabled) {
+  border-style: inset !important;
+  border-color: var(--xp-face-darker) var(--xp-face-light) var(--xp-face-light)
+    var(--xp-face-darker) !important;
+  transform: none !important;
+}
+
+[data-theme="xp"] input:not([type="checkbox"]):not([type="radio"]),
+[data-theme="xp"] textarea,
+[data-theme="xp"] select {
+  border-radius: 0 !important;
+  border: 2px inset var(--xp-face-dark) !important;
+  background: #ffffff !important;
+}
+
+[data-theme="xp"] .rounded-lg,
+[data-theme="xp"] .rounded-xl,
+[data-theme="xp"] .rounded-2xl,
+[data-theme="xp"] .rounded-md {
+  border-radius: 0.125rem;
+}
+
+[data-theme="xp"] .cermin-hover-card:hover {
+  background-color: var(--accent-soft);
+  border-color: var(--cermin-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="xp"] .dashboard-chrome-topbar {
+    background: var(--xp-title-bot) !important;
   }
 }
