@@ -220,3 +220,60 @@
     transform: none;
   }
 }
+
+/* XP Silver: loading seperti panel klasik */
+[data-theme="xp"] .cermin-pl-root {
+  font-family: "Tahoma", "MS Sans Serif", "Comic Neue", cursive, sans-serif;
+  background: var(--bg, #ece9d8);
+  color: var(--text, #1a1a1a);
+}
+
+[data-theme="xp"] .cermin-pl-dot {
+  border-radius: 0;
+  background: var(--cermin-accent, #6b7c8a);
+}
+
+[data-theme="xp"] .cermin-pl-bar {
+  border-radius: 0;
+  border: 2px inset var(--xp-face-dark, #808080);
+  background: #ffffff;
+}
+
+[data-theme="xp"] .cermin-pl-bar-fill {
+  border-radius: 0;
+  background: var(--cermin-accent, #6b7c8a);
+}
+
+[data-theme="xp"] .cermin-pl-shimmer,
+[data-theme="xp"] .cermin-pl-shimmer-muted {
+  border-radius: 0;
+  border: 2px solid;
+  border-color: var(--xp-face-light, #fff) var(--xp-face-darker, #404040)
+    var(--xp-face-darker, #404040) var(--xp-face-light, #fff);
+  background-color: var(--surface, #f3f3f3);
+}
+
+[data-theme="xp"] .cermin-pl-orb-wrap {
+  border: 2px outset var(--xp-face-dark, #808080);
+  border-radius: 0;
+  background: var(--xp-face, #d4d0c8);
+  width: 4.25rem;
+  height: 4.25rem;
+}
+
+[data-theme="xp"] .cermin-pl-ring {
+  border-radius: 0;
+  border-color: var(--xp-face-dark, #808080);
+}
+
+[data-theme="xp"] .cermin-pl-book {
+  border-radius: 0;
+  border: 2px outset var(--xp-face-dark, #808080);
+  background: linear-gradient(
+    90deg,
+    var(--xp-face, #d4d0c8) 0%,
+    #ffffff 45%,
+    var(--accent-soft, #e0e0e0) 100%
+  );
+  box-shadow: none;
+}

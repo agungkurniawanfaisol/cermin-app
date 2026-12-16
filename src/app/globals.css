@@ -1070,6 +1070,7 @@ button.group .belajar-sound-viz {
   box-shadow: inset -2px 0 0 var(--xp-face-dark);
 }
 
+/* Face silver + teks gelap (ikon next/chevron tetap kebaca). */
 [data-theme="xp"] .group\/button,
 [data-theme="xp"] button[data-slot="button"],
 [data-theme="xp"] [data-slot="button"] {
@@ -1084,7 +1085,37 @@ button.group .belajar-sound-viz {
     var(--xp-face) 45%,
     var(--xp-title-bot) 100%
   ) !important;
+  background-color: var(--xp-face) !important;
+  color: var(--text) !important;
   box-shadow: none !important;
+}
+
+[data-theme="xp"] .group\/button svg,
+[data-theme="xp"] button[data-slot="button"] svg,
+[data-theme="xp"] [data-slot="button"] svg {
+  color: currentColor !important;
+  stroke: currentColor;
+}
+
+/* Primary (text-white): solid steel, ikon putih — jangan timpa jadi silver. */
+[data-theme="xp"] .group\/button.text-white,
+[data-theme="xp"] button[data-slot="button"].text-white,
+[data-theme="xp"] [data-slot="button"].text-white,
+[data-theme="xp"] button.text-white {
+  background-image: none !important;
+  background-color: var(--cermin-accent) !important;
+  color: #ffffff !important;
+  border-color: color-mix(in srgb, var(--cermin-accent) 70%, white)
+    var(--xp-face-darker) var(--xp-face-darker)
+    color-mix(in srgb, var(--cermin-accent) 70%, white) !important;
+}
+
+[data-theme="xp"] .group\/button.text-white svg,
+[data-theme="xp"] button[data-slot="button"].text-white svg,
+[data-theme="xp"] [data-slot="button"].text-white svg,
+[data-theme="xp"] button.text-white svg {
+  color: #ffffff !important;
+  stroke: #ffffff;
 }
 
 [data-theme="xp"] .group\/button:active:not(:disabled),
@@ -1096,6 +1127,14 @@ button.group .belajar-sound-viz {
   background-image: none !important;
   background-color: var(--xp-face) !important;
   transform: none !important;
+}
+
+[data-theme="xp"] .group\/button.text-white:active:not(:disabled),
+[data-theme="xp"] button[data-slot="button"].text-white:active:not(:disabled),
+[data-theme="xp"] [data-slot="button"].text-white:active:not(:disabled),
+[data-theme="xp"] button.text-white:active:not(:disabled) {
+  background-color: var(--focus) !important;
+  color: #ffffff !important;
 }
 
 [data-theme="xp"] input:not([type="checkbox"]):not([type="radio"]),
@@ -1132,15 +1171,22 @@ button.group .belajar-sound-viz {
   border-color: var(--xp-face-dark);
 }
 
+/* Hub “Memuat soal…” */
+[data-theme="xp"] main [role="status"] {
+  color: var(--text);
+  font-family: inherit;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-theme="xp"] .dashboard-chrome-topbar {
     background: var(--xp-title-mid) !important;
   }
 
-  [data-theme="xp"] .group\/button,
-  [data-theme="xp"] button[data-slot="button"],
-  [data-theme="xp"] [data-slot="button"] {
+  [data-theme="xp"] .group\/button:not(.text-white),
+  [data-theme="xp"] button[data-slot="button"]:not(.text-white),
+  [data-theme="xp"] [data-slot="button"]:not(.text-white) {
     background-image: none !important;
     background-color: var(--xp-face) !important;
+    color: var(--text) !important;
   }
 }
