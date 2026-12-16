@@ -51,7 +51,7 @@ export function AcceptInviteForm({ token }: { token: string }) {
           onChange={(e) => setPassword(e.target.value)}
           disabled={pending}
         />
-        <p className="text-sm text-[var(--muted,#5c6b73)]">
+        <p className="text-sm text-[var(--cermin-muted,#5c6b73)]">
           Minimal 8 karakter, harus ada huruf dan angka.
         </p>
       </div>

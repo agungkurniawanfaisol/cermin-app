@@ -321,7 +321,7 @@ export function PageMcqEditor({
             className="rounded-xl border border-[var(--border,#d9e2ec)] bg-white p-3 sm:p-4"
           >
             <div className="mb-2 flex flex-wrap items-center gap-3">
-              <span className="inline-flex size-9 items-center justify-center rounded-lg bg-[var(--accent-soft,#e6f2ee)] text-sm font-semibold text-[var(--accent,#3d7c6b)]">
+              <span className="inline-flex size-9 items-center justify-center rounded-lg bg-[var(--accent-soft,#e6f2ee)] text-sm font-semibold text-[var(--cermin-accent,#3d7c6b)]">
                 {choice.key}
               </span>
               <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-[var(--text,#1f2933)]">

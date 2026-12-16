@@ -144,13 +144,13 @@ async function MuridDetailContent({ id }: { id: string }) {
       <div>
         <Link
           href="/dashboard/murid"
-          className="text-sm text-[var(--accent,#3d7c6b)] hover:underline"
+          className="text-sm text-[var(--cermin-accent,#3d7c6b)] hover:underline"
         >
           ← Kembali ke daftar murid
         </Link>
         <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">
-            <p className="text-sm font-medium tracking-wide text-[var(--accent,#3d7c6b)] uppercase">
+            <p className="text-sm font-medium tracking-wide text-[var(--cermin-accent,#3d7c6b)] uppercase">
               CERMIN
             </p>
             <h1 className="text-3xl font-semibold text-[var(--text,#1f2933)]">

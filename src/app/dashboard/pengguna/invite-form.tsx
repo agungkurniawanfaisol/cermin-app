@@ -117,7 +117,7 @@ export function InviteForm() {
           <p className="text-sm font-medium text-[var(--text,#1f2933)]">
             Tautan undangan (salin dan kirim secara manual):
           </p>
-          <p className="break-all font-mono text-xs text-[var(--muted,#5c6b73)]">
+          <p className="break-all font-mono text-xs text-[var(--cermin-muted,#5c6b73)]">
             {inviteUrl}
           </p>
           <Button
