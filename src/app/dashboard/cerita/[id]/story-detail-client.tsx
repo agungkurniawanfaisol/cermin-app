@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import type { StoryStatusValue } from "@/server/validations/story";
+import { AssessmentAdminClient } from "@/app/dashboard/asesmen/assessment-admin-client";
+import type { AssessmentQuestionAdmin } from "@/server/actions/assessments";
 import { PagesEditor } from "./pages-editor";
 import { StatusTimeline } from "./status-timeline";
 import {
@@ -14,7 +17,6 @@ import {
 } from "./story-authoring-wizard";
 import { StoryCoverUploader } from "./story-cover-uploader";
 import { StoryMetaForm } from "./story-meta-form";
-import { StoryPreviewPanel } from "./story-preview-panel";
 import { StoryVersionsPanel } from "./story-versions-panel";
 import type { PageMediaItem, StudentOption } from "./page-media-uploader";
 import type { ListedStoryVersion } from "@/server/actions/stories";
@@ -27,25 +29,9 @@ type PageItem = {
   media: PageMediaItem[];
 };
 
-type PreviewPage = {
-  id: string;
-  sortOrder: number;
-  bodyText: string;
-  media: Array<{
-    id: string;
-    kind: string;
-    altText: string | null;
-    sortOrder: number;
-    studentId: string | null;
-  }>;
-};
-
-type CategoryOption = { id: string; name: string };
-
 export type StoryDetailClientProps = {
   storyId: string;
   title: string;
-  categoryName: string;
   createdByName: string;
   statusLabel: string;
   status: StoryStatusValue;
@@ -54,17 +40,13 @@ export type StoryDetailClientProps = {
   initialTab: AuthoringStepId;
   targets: StoryStatusValue[];
   meta: {
-    categoryId: string;
     title: string;
-    description: string;
-    learningObjectives: string;
     updatedAtIso: string;
     coverMediaId: string | null;
   };
-  categories: CategoryOption[];
   students: StudentOption[];
   pages: PageItem[];
-  previewPages: PreviewPage[];
+  evaluationQuestions: AssessmentQuestionAdmin[];
   versions: ListedStoryVersion[];
   canRestoreVersion: boolean;
   archivedReason?: string | null;
@@ -77,7 +59,6 @@ function tabUrl(storyId: string, tab: AuthoringStepId) {
 export function StoryDetailClient({
   storyId,
   title,
-  categoryName,
   createdByName,
   statusLabel,
   status,
@@ -86,10 +67,9 @@ export function StoryDetailClient({
   initialTab,
   targets,
   meta,
-  categories,
   students,
   pages,
-  previewPages,
+  evaluationQuestions,
   versions,
   canRestoreVersion,
   archivedReason = null,
@@ -98,10 +78,15 @@ export function StoryDetailClient({
   const [visited, setVisited] = useState<Set<AuthoringStepId>>(
     () => new Set([initialTab]),
   );
+  const router = useRouter();
   const [, startTransition] = useTransition();
 
   const selectTab = useCallback(
     (tab: AuthoringStepId) => {
+      if (tab === "preview") {
+        router.push(`/dashboard/cerita/${storyId}/pratinjau`);
+        return;
+      }
       if (tab === active) return;
       startTransition(() => {
         setActive(tab);
@@ -115,7 +100,7 @@ export function StoryDetailClient({
       // Jangan router.replace — itu memicu RSC refetch penuh.
       window.history.pushState(null, "", tabUrl(storyId, tab));
     },
-    [active, storyId],
+    [active, router, storyId],
   );
 
   useEffect(() => {
@@ -151,7 +136,7 @@ export function StoryDetailClient({
               {title}
             </h1>
             <p className="mt-2 text-sm text-[var(--cermin-muted,#5c6b73)]">
-              {categoryName} · {statusLabel} · Pembuat: {createdByName}
+              {statusLabel} · Pembuat: {createdByName}
             </p>
           </div>
         </div>
@@ -167,19 +152,17 @@ export function StoryDetailClient({
       >
         {show("identitas") ? (
           <div
-            className={active === "identitas" ? "flex flex-col gap-4" : "hidden"}
+            className={
+              active === "identitas"
+                ? "grid items-start gap-4 lg:grid-cols-2"
+                : "hidden"
+            }
             aria-hidden={active !== "identitas"}
           >
             <StoryMetaForm
               key={`meta-${meta.updatedAtIso}`}
               storyId={storyId}
-              initial={{
-                categoryId: meta.categoryId,
-                title: meta.title,
-                description: meta.description,
-                learningObjectives: meta.learningObjectives,
-              }}
-              categories={categories}
+              initial={{ title: meta.title }}
               readOnly={!editable}
             />
             <StoryCoverUploader
@@ -205,18 +188,15 @@ export function StoryDetailClient({
           </div>
         ) : null}
 
-        {show("preview") ? (
+        {show("evaluasi") ? (
           <div
-            className={active === "preview" ? undefined : "hidden"}
-            aria-hidden={active !== "preview"}
+            className={active === "evaluasi" ? undefined : "hidden"}
+            aria-hidden={active !== "evaluasi"}
           >
-            <StoryPreviewPanel
-              title={title}
-              students={students.map((s) => ({
-                id: s.id,
-                displayName: s.displayName,
-              }))}
-              pages={previewPages}
+            <AssessmentAdminClient
+              questions={evaluationQuestions}
+              storyId={storyId}
+              readOnly={!editable}
             />
           </div>
         ) : null}

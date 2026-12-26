@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { LogOutIcon, CameraIcon, SettingsIcon } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { uploadUserAvatar } from "@/server/actions/avatars";
+import { compressImage, uploadImageErrorMessage } from "@/lib/image-compress";
 import {
   Avatar,
   AvatarFallback,
@@ -83,23 +84,27 @@ export function UserAccountMenu({
     e.target.value = "";
     if (!file) return;
 
-    const formData = new FormData();
-    formData.set("file", file);
-
     startTransition(async () => {
-      const result = await uploadUserAvatar(formData);
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      setError(null);
-      router.refresh();
       try {
-        const res = await fetch("/api/avatar/me");
-        const body = (await res.json()) as { url?: string | null };
-        if (res.ok && body.url) setFetchedAvatarUrl(body.url);
-      } catch {
-        /* ignore */
+        const prepared = await compressImage(file);
+        const formData = new FormData();
+        formData.set("file", prepared);
+        const result = await uploadUserAvatar(formData);
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        setError(null);
+        router.refresh();
+        try {
+          const res = await fetch("/api/avatar/me");
+          const body = (await res.json()) as { url?: string | null };
+          if (res.ok && body.url) setFetchedAvatarUrl(body.url);
+        } catch {
+          /* ignore */
+        }
+      } catch (error) {
+        setError(uploadImageErrorMessage(error));
       }
     });
   }

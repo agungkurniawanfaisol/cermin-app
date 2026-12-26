@@ -6,6 +6,7 @@ import { changeMyPassword } from "@/server/actions/password";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SettingsSection } from "./settings-section";
 
 export function ChangePasswordForm() {
   const formId = useId();
@@ -38,32 +39,17 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4 sm:p-6"
-      aria-labelledby={`${formId}-heading`}
+    <SettingsSection
+      id={`${formId}-heading`}
+      title="Ganti kata sandi"
+      icon={<KeyRound className="size-5" />}
     >
-      <div className="flex items-start gap-3">
-        <span
-          className="mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft,#e6f2ee)] text-[var(--cermin-accent,#3d7c6b)]"
-          aria-hidden
-        >
-          <KeyRound className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2
-            id={`${formId}-heading`}
-            className="text-lg font-semibold text-[var(--text,#1f2933)]"
-          >
-            Ganti kata sandi
-          </h2>
-          <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
-            Minimal 8 karakter, harus ada huruf dan angka.
-          </p>
-        </div>
-      </div>
+      <form onSubmit={onSubmit} aria-labelledby={`${formId}-heading`}>
+      <p className="text-sm text-[var(--cermin-muted,#5c6b73)]">
+        Minimal 8 karakter, harus ada huruf dan angka.
+      </p>
 
-      <div className="mt-5 grid gap-4">
+      <div className="mt-4 grid gap-4">
         <div className="space-y-2">
           <Label htmlFor={`${formId}-current`}>Kata sandi saat ini</Label>
           <Input
@@ -148,6 +134,7 @@ export function ChangePasswordForm() {
           {pending ? "Menyimpan…" : "Simpan kata sandi"}
         </Button>
       </div>
-    </form>
+      </form>
+    </SettingsSection>
   );
 }

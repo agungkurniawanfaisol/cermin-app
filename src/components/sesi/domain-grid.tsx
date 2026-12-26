@@ -13,21 +13,21 @@ type Props = {
   sessionId: string;
   domains: SessionDomainCard[];
   allComplete: boolean;
-  onGoQuiz: () => void;
+  onGoPosttest: () => void;
 };
 
 function DomainCover({
-  categoryId,
+  coverMediaId,
   hasCover,
 }: {
-  categoryId: string;
+  coverMediaId: string | null;
   hasCover: boolean;
 }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(!hasCover);
 
   useEffect(() => {
-    if (!hasCover) {
+    if (!hasCover || !coverMediaId) {
       setUrl(null);
       setFailed(true);
       return;
@@ -37,7 +37,7 @@ function DomainCover({
     setFailed(false);
     void (async () => {
       try {
-        const res = await fetch(`/api/category/${categoryId}/cover`, {
+        const res = await fetch(`/api/media/${coverMediaId}`, {
           credentials: "same-origin",
         });
         const body = (await res.json()) as { url?: string | null };
@@ -54,7 +54,7 @@ function DomainCover({
     return () => {
       cancelled = true;
     };
-  }, [categoryId, hasCover]);
+  }, [coverMediaId, hasCover]);
 
   if (!url && !failed) {
     return (
@@ -91,32 +91,32 @@ function domainSubtitle(
 ): string {
   if (d.locked) return "Terkunci";
   if (d.completed) return "Selesai";
-  if (pendingId === d.categoryId) return "Membuka…";
-  return d.storyTitle;
+  if (pendingId === d.storyId) return "Membuka…";
+  return "";
 }
 
 export function DomainGrid({
   sessionId,
   domains,
   allComplete,
-  onGoQuiz,
+  onGoPosttest,
 }: Props) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  function openDomain(categoryId: string) {
+  function openDomain(storyId: string) {
     setError(null);
-    setPendingId(categoryId);
+    setPendingId(storyId);
     startTransition(async () => {
-      const result = await enterDomain({ sessionId, categoryId });
+      const result = await enterDomain({ sessionId, storyId });
       if (!result.ok) {
         setPendingId(null);
         setError(result.error);
         return;
       }
-      const belajarHref = `/belajar/${sessionId}?from=hub&domain=${categoryId}`;
+      const belajarHref = `/belajar/${sessionId}?from=hub`;
       router.prefetch(belajarHref);
       router.refresh();
       router.push(belajarHref);
@@ -127,7 +127,7 @@ export function DomainGrid({
     return (
       <div className="px-4 py-8 text-center sm:px-6 md:px-8">
         <p className="text-sm text-[var(--cermin-muted,#5c6b73)]">
-          Belum ada domain (kategori aktif dengan cerita terbit).
+          Belum ada cerita (kategori aktif dengan cerita terbit).
         </p>
       </div>
     );
@@ -136,23 +136,23 @@ export function DomainGrid({
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-3 overflow-y-auto px-3 py-3 sm:gap-4 sm:px-6 sm:py-4 md:px-8 lg:px-10">
       <p className="sr-only">
-        Selesaikan domain berurutan. Domain berikutnya terbuka setelah yang
+        Selesaikan cerita berurutan. Cerita berikutnya terbuka setelah yang
         sebelumnya selesai.
       </p>
 
       <ul
         className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4"
-        aria-label="Daftar domain"
+        aria-label="Daftar cerita"
       >
         {domains.map((d) => {
           const isDisabled = pending || d.locked;
           const subtitle = domainSubtitle(d, pendingId);
           return (
-            <li key={d.categoryId}>
+            <li key={d.storyId}>
               <button
                 type="button"
                 disabled={isDisabled}
-                onClick={() => openDomain(d.categoryId)}
+                onClick={() => openDomain(d.storyId)}
                 aria-label={`${d.name}. ${subtitle}`}
                 aria-disabled={d.locked || undefined}
                 className={`group flex w-full flex-col overflow-hidden rounded-2xl border text-left transition-[border-color,box-shadow,transform] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100 ${
@@ -165,7 +165,7 @@ export function DomainGrid({
               >
                 <div className="relative h-24 w-full shrink-0 overflow-hidden bg-[var(--accent-soft,#e6f2ee)] sm:h-28 md:h-32">
                   <DomainCover
-                    categoryId={d.categoryId}
+                    coverMediaId={d.coverMediaId}
                     hasCover={d.hasCover}
                   />
                 </div>
@@ -206,9 +206,9 @@ export function DomainGrid({
             type="button"
             className="min-h-11"
             disabled={pending}
-            onClick={onGoQuiz}
+            onClick={onGoPosttest}
           >
-            Lanjut ke Tes
+            Lanjut ke Posttest
           </Button>
         </div>
       ) : null}

@@ -266,7 +266,7 @@ export function StatusTimeline({
             Ubah sendiri
           </p>
           <p className="text-sm text-[var(--cermin-muted,#5c6b73)]">
-            Kembalikan ke draf untuk mengedit ulang, atau arsipkan jika cerita
+            Kembalikan ke draf untuk mengedit ulang, atau hapus jika cerita
             tidak dipakai.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -289,7 +289,7 @@ export function StatusTimeline({
                 disabled={pending}
                 onClick={() => onTransition("ARCHIVED")}
               >
-                Arsipkan
+                Hapus
               </Button>
             ) : null}
           </div>
@@ -325,7 +325,7 @@ export function StatusTimeline({
                     : to === "DRAFT"
                       ? "Kembalikan ke draf"
                       : to === "ARCHIVED"
-                        ? "Arsipkan"
+                        ? "Hapus"
                         : to}
             </Button>
           ))}

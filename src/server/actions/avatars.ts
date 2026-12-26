@@ -42,7 +42,7 @@ export async function uploadUserAvatar(
     const user = await requireSession();
     const avatarLimit = checkRateLimit(
       `avatar:user:${user.id}`,
-      10,
+      30,
       60 * 60 * 1000,
     );
     if (!avatarLimit.ok) {
@@ -96,7 +96,7 @@ export async function uploadStudentAvatar(
     const user = await requireSession();
     const avatarLimit = checkRateLimit(
       `avatar:student:${user.id}`,
-      20,
+      60,
       60 * 60 * 1000,
     );
     if (!avatarLimit.ok) {

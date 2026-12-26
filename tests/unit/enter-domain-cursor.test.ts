@@ -4,7 +4,7 @@ const revalidatePath = vi.fn();
 const requireSession = vi.fn();
 const learningSessionFindUnique = vi.fn();
 const learningSessionUpdate = vi.fn();
-const storyCategoryFindMany = vi.fn();
+const storyFindMany = vi.fn();
 const storyPageCount = vi.fn();
 const sessionDomainProgressUpsert = vi.fn();
 const transaction = vi.fn(
@@ -27,8 +27,8 @@ vi.mock("@/lib/db", () => ({
     learningSession: {
       findUnique: (...args: unknown[]) => learningSessionFindUnique(...args),
     },
-    storyCategory: {
-      findMany: (...args: unknown[]) => storyCategoryFindMany(...args),
+    story: {
+      findMany: (...args: unknown[]) => storyFindMany(...args),
     },
     storyPage: {
       count: (...args: unknown[]) => storyPageCount(...args),
@@ -65,15 +65,9 @@ describe("enterDomain page cursor", () => {
       role: "TERAPIS",
       status: "ACTIVE",
     });
-    storyCategoryFindMany.mockResolvedValue([
-      {
-        id: CAT_1,
-        stories: [{ id: STORY_1 }],
-      },
-      {
-        id: CAT_2,
-        stories: [{ id: STORY_2 }],
-      },
+    storyFindMany.mockResolvedValue([
+      { id: STORY_1, title: "Cerita 1", categoryId: CAT_1, media: [] },
+      { id: STORY_2, title: "Cerita 2", categoryId: CAT_2, media: [] },
     ]);
     storyPageCount.mockResolvedValue(4);
     learningSessionUpdate.mockResolvedValue({});
@@ -88,6 +82,7 @@ describe("enterDomain page cursor", () => {
       ledByUserId: "terapis-1",
       domainProgress: [
         {
+          storyId: STORY_1,
           categoryId: CAT_1,
           lastPageIndex: 3,
           completedAt: new Date("2026-01-01T00:00:00Z"),
@@ -98,7 +93,7 @@ describe("enterDomain page cursor", () => {
     const { enterDomain } = await import("@/server/actions/sessions");
     const result = await enterDomain({
       sessionId: SESSION_ID,
-      categoryId: CAT_2,
+      storyId: STORY_2,
     });
 
     expect(result).toEqual({
@@ -128,11 +123,13 @@ describe("enterDomain page cursor", () => {
       ledByUserId: "terapis-1",
       domainProgress: [
         {
+          storyId: STORY_1,
           categoryId: CAT_1,
           lastPageIndex: 3,
           completedAt: new Date("2026-01-01T00:00:00Z"),
         },
         {
+          storyId: STORY_2,
           categoryId: CAT_2,
           lastPageIndex: 99,
           completedAt: null,
@@ -144,7 +141,7 @@ describe("enterDomain page cursor", () => {
     const { enterDomain } = await import("@/server/actions/sessions");
     const result = await enterDomain({
       sessionId: SESSION_ID,
-      categoryId: CAT_2,
+      storyId: STORY_2,
     });
 
     expect(result).toEqual({
@@ -166,11 +163,13 @@ describe("enterDomain page cursor", () => {
       ledByUserId: "terapis-1",
       domainProgress: [
         {
+          storyId: STORY_1,
           categoryId: CAT_1,
           lastPageIndex: 3,
           completedAt: new Date("2026-01-01T00:00:00Z"),
         },
         {
+          storyId: STORY_2,
           categoryId: CAT_2,
           lastPageIndex: 1,
           completedAt: null,
@@ -182,7 +181,7 @@ describe("enterDomain page cursor", () => {
     const { enterDomain } = await import("@/server/actions/sessions");
     const result = await enterDomain({
       sessionId: SESSION_ID,
-      categoryId: CAT_2,
+      storyId: STORY_2,
     });
 
     expect(result).toEqual({

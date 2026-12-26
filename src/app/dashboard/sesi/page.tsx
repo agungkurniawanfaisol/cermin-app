@@ -10,6 +10,7 @@ import {
   listLearningSessionsForViewer,
 } from "@/server/actions/sessions";
 import { requireSession } from "@/server/policies/access";
+import { DbBlip, loadOrNull } from "@/components/dashboard/db-blip";
 import { CalmSenseBackdrop } from "@/components/calm/calm-sense-backdrop";
 import { SessionStartEntry } from "./session-start-entry";
 import { SesiPageTabs } from "./sesi-page-tabs";
@@ -43,16 +44,9 @@ function SesiShell({ children }: { children: ReactNode }) {
     <main className="relative w-full flex-1 overflow-x-hidden">
       <CalmSenseBackdrop variant="dashboard" />
       <div className="relative z-10 px-4 py-4 landscape:py-2.5 sm:px-6 sm:py-8 md:px-8 lg:px-10">
-        <p className="text-xs sm:text-sm font-medium tracking-wide text-[var(--cermin-accent,#3d7c6b)] uppercase">
-          CERMIN
-        </p>
-        <h1 className="mt-1 sm:mt-2 text-xl sm:text-3xl landscape:text-xl font-semibold text-[var(--text,#1f2933)]">
+        <h1 className="text-xl sm:text-3xl landscape:text-xl font-semibold text-[var(--text,#1f2933)]">
           Sesi belajar
         </h1>
-        <p className="mt-0.5 sm:mt-2 text-xs sm:text-sm text-[var(--cermin-muted,#5c6b73)] line-clamp-1 sm:line-clamp-none">
-          Ketuk kartu inisial murid, lalu kategori cerita — atau buka riwayat di
-          tab sebelah.
-        </p>
         {children}
       </div>
     </main>
@@ -76,10 +70,14 @@ function SesiBodySkeleton() {
 
 async function MulaiPanel() {
   await requireSession();
-  const [students, publishedCount] = await Promise.all([
-    listActiveStudentsForSession(),
-    countPublishedStoriesForSession(),
-  ]);
+  const loaded = await loadOrNull(() =>
+    Promise.all([
+      listActiveStudentsForSession(),
+      countPublishedStoriesForSession(),
+    ]),
+  );
+  if (!loaded) return <DbBlip />;
+  const [students, publishedCount] = loaded;
   return (
     <SessionStartEntry
       hasStudents={students.length > 0}
@@ -96,7 +94,8 @@ async function SessionHistory({
   raw: ListQueryInput;
   flatParams: Record<string, string | undefined>;
 }) {
-  const history = await listLearningSessionsForViewer(raw);
+  const history = await loadOrNull(() => listLearningSessionsForViewer(raw));
+  if (!history) return <DbBlip />;
   return (
     <>
       <SessionList sessions={history.items} />

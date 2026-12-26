@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthzError, requireSession } from "@/server/policies/access";
-import { listActiveCategories } from "@/server/actions/stories";
 import { CreateStoryForm } from "../create-story-form";
 
 
@@ -22,8 +21,6 @@ async function BuatCeritaContent() {
   if (user.role !== "ADMIN") {
     redirect("/dashboard/cerita");
   }
-
-  const categories = await listActiveCategories();
 
   return (
     <main className="w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 md:px-8 lg:px-10">
@@ -46,7 +43,7 @@ async function BuatCeritaContent() {
       </div>
 
       <section className="mt-8 w-full">
-        <CreateStoryForm categories={categories} />
+        <CreateStoryForm />
       </section>
     </main>
   );

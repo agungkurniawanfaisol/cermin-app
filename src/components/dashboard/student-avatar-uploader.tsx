@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { uploadStudentAvatar } from "@/server/actions/avatars";
+import { compressImage, uploadImageErrorMessage } from "@/lib/image-compress";
 import type { StudentPhotoSlot } from "@/lib/avatar-storage";
 import {
   Avatar,
@@ -69,27 +70,31 @@ export function StudentAvatarUploader({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    const formData = new FormData();
-    formData.set("file", file);
-    formData.set("studentId", studentId);
-    formData.set("slot", slot);
-
     startTransition(async () => {
-      const result = await uploadStudentAvatar(formData);
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      setError(null);
-      router.refresh();
       try {
-        const res = await fetch(
-          `/api/avatar/student/${studentId}?slot=${slot}`,
-        );
-        const body = (await res.json()) as { url?: string | null };
-        if (res.ok && body.url) setFetchedUrl(body.url);
-      } catch {
-        /* ignore */
+        const prepared = await compressImage(file);
+        const formData = new FormData();
+        formData.set("file", prepared);
+        formData.set("studentId", studentId);
+        formData.set("slot", slot);
+        const result = await uploadStudentAvatar(formData);
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        setError(null);
+        router.refresh();
+        try {
+          const res = await fetch(
+            `/api/avatar/student/${studentId}?slot=${slot}`,
+          );
+          const body = (await res.json()) as { url?: string | null };
+          if (res.ok && body.url) setFetchedUrl(body.url);
+        } catch {
+          /* ignore */
+        }
+      } catch (error) {
+        setError(uploadImageErrorMessage(error));
       }
     });
   }

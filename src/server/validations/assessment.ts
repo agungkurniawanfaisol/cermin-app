@@ -31,6 +31,7 @@ const assessmentChoicesSchema = z
 
 const assessmentQuestionBodySchema = z.object({
   bank: assessmentBankSchema.default("STANDARD"),
+  storyId: z.string().uuid("ID cerita tidak valid").optional(),
   prompt: z
     .string()
     .trim()
@@ -90,15 +91,37 @@ function refineAssessmentBody(
   }
 }
 
-export const createAssessmentQuestionSchema =
-  assessmentQuestionBodySchema.superRefine(refineAssessmentBody);
+function refineStoryScope(
+  data: { bank: "STANDARD" | "QUIZ"; storyId?: string },
+  ctx: z.RefinementCtx,
+) {
+  if (data.bank === "QUIZ" && !data.storyId) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Soal evaluasi harus milik satu cerita",
+      path: ["storyId"],
+    });
+  }
+  if (data.bank === "STANDARD" && data.storyId) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Pretest/Posttest tidak terikat cerita",
+      path: ["storyId"],
+    });
+  }
+}
+
+export const createAssessmentQuestionSchema = assessmentQuestionBodySchema
+  .superRefine(refineAssessmentBody)
+  .superRefine(refineStoryScope);
 
 export const updateAssessmentQuestionSchema = assessmentQuestionBodySchema
   .extend({
     id: z.string().uuid("ID soal tidak valid"),
     isActive: z.boolean().optional(),
   })
-  .superRefine(refineAssessmentBody);
+  .superRefine(refineAssessmentBody)
+  .superRefine(refineStoryScope);
 
 export const assessmentQuestionIdSchema = z.object({
   id: z.string().uuid("ID soal tidak valid"),
@@ -110,6 +133,7 @@ export const listAssessmentQuestionsSchema = z.object({
 
 export const listAssessmentQuestionsAdminSchema = z.object({
   bank: assessmentBankSchema.optional(),
+  storyId: z.string().uuid().optional(),
 });
 
 export const submitAssessmentAnswerSchema = z.object({

@@ -4,7 +4,6 @@ import { createHash } from "node:crypto";
 import { UserRole, UserStatus, type Prisma } from "@prisma/client";
 import { hashPassword } from "better-auth/crypto";
 import { nanoid } from "nanoid";
-import { revalidatePath } from "next/cache";
 import { toActionError } from "@/lib/action-error";
 import { writeAudit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
@@ -325,7 +324,6 @@ export async function disableUser(
       metadata: { email: user.email, role: user.role, reason },
     });
 
-    revalidatePath("/dashboard/pengguna");
     return { ok: true, data: { userId: id } };
   } catch (error) {
     return {

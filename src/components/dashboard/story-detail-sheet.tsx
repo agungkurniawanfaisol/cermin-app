@@ -137,7 +137,6 @@ export function StoryDetailSheet({
   }, [open, storyId]);
 
   const title = preview?.title ?? seed?.title ?? "Detail cerita";
-  const categoryName = preview?.category.name ?? seed?.category.name ?? "";
   const status = preview?.status ?? seed?.status ?? "";
   const description = preview?.description ?? seed?.description ?? "";
   const pageCount = preview?.pageCount ?? seed?.pageCount ?? 0;
@@ -156,9 +155,7 @@ export function StoryDetailSheet({
             {title}
           </DialogTitle>
           <DialogDescription className="text-left text-[var(--cermin-muted,#5c6b73)]">
-            {categoryName
-              ? `${categoryName} · ${STATUS_LABEL[status] ?? status}`
-              : "Ringkasan dan pratinjau cerita"}
+            {STATUS_LABEL[status] ?? status}
           </DialogDescription>
           <DialogClose
             render={

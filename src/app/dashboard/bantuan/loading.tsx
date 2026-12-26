@@ -16,20 +16,9 @@ export default function BantuanLoading() {
         />
       </div>
 
-      <div className="mt-6">
-        <div
-          className="h-11 w-48 animate-pulse rounded-lg bg-[var(--accent-soft,#e6f2ee)]"
-          aria-hidden
-        />
-      </div>
-
-      <div className="mt-6 space-y-3" aria-hidden>
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div
-            key={i}
-            className="h-16 w-full animate-pulse rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-white"
-          />
-        ))}
+      <div className="mt-6 space-y-4" aria-hidden>
+        <div className="h-40 w-full animate-pulse rounded-2xl border border-[var(--cermin-border,#d9e2ec)] bg-white" />
+        <div className="h-24 w-full animate-pulse rounded-2xl border border-[var(--cermin-border,#d9e2ec)] bg-white" />
       </div>
       <span className="sr-only">Memuat konten bantuan...</span>
     </main>

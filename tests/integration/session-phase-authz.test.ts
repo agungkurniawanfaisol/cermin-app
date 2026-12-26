@@ -8,7 +8,10 @@ const requireSession = vi.fn();
 const assertCanLeadSession = vi.fn();
 
 const learningSessionFindFirst = vi.fn();
+const learningSessionFindUnique = vi.fn();
 const learningSessionCreate = vi.fn();
+const learningSessionUpdate = vi.fn();
+const transaction = vi.fn();
 const studentFindUnique = vi.fn();
 const assessmentQuestionCreate = vi.fn();
 const assessmentQuestionAggregate = vi.fn();
@@ -26,9 +29,12 @@ vi.mock("@/lib/db", () => ({
     student: {
       findUnique: (...args: unknown[]) => studentFindUnique(...args),
     },
+    $transaction: (...args: unknown[]) => transaction(...args),
     learningSession: {
       findFirst: (...args: unknown[]) => learningSessionFindFirst(...args),
+      findUnique: (...args: unknown[]) => learningSessionFindUnique(...args),
       create: (...args: unknown[]) => learningSessionCreate(...args),
+      update: (...args: unknown[]) => learningSessionUpdate(...args),
     },
     assessmentQuestion: {
       create: (...args: unknown[]) => assessmentQuestionCreate(...args),
@@ -168,5 +174,28 @@ describe("session phase + assessment authz", () => {
         entityId: "new-session",
       }),
     );
+  });
+
+  it("reset tanpa izin memimpin → tolak, data dan audit tidak berubah", async () => {
+    requireSession.mockResolvedValue({
+      id: "ortu-1",
+      email: "o@cermin.local",
+      name: "Ortu",
+      role: "ORANG_TUA",
+      status: "ACTIVE",
+    });
+    learningSessionFindUnique.mockResolvedValue({
+      id: SESSION_ID,
+      studentId: STUDENT_ID,
+    });
+    assertCanLeadSession.mockRejectedValue(new AuthzError());
+
+    const { resetLearningSession } = await import("@/server/actions/sessions");
+    const result = await resetLearningSession({ sessionId: SESSION_ID });
+
+    expect(result.ok).toBe(false);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(learningSessionUpdate).not.toHaveBeenCalled();
+    expect(writeAudit).not.toHaveBeenCalled();
   });
 });

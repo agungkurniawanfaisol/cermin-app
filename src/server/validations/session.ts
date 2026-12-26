@@ -36,12 +36,12 @@ export const saveSessionCursorSchema = z.object({
 
 export const completeDomainSchema = z.object({
   sessionId: z.string().uuid("ID sesi tidak valid"),
-  categoryId: z.string().uuid("ID kategori tidak valid"),
+  storyId: z.string().uuid("ID cerita tidak valid"),
 });
 
 export const enterDomainSchema = z.object({
   sessionId: z.string().uuid("ID sesi tidak valid"),
-  categoryId: z.string().uuid("ID kategori tidak valid"),
+  storyId: z.string().uuid("ID cerita tidak valid"),
 });
 
 export const addObservationSchema = z.object({

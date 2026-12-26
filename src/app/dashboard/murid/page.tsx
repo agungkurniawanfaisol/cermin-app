@@ -2,10 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ListFilters } from "@/components/dashboard/list-filters";
 import { ListPagination } from "@/components/dashboard/list-pagination";
-import { ListStatusTabs } from "@/components/dashboard/list-status-tabs";
 import { StudentList } from "@/components/dashboard/student-list";
 import { requireSession } from "@/server/policies/access";
 import { listStudentsForViewer } from "@/server/actions/students";
+import { DbBlip, loadOrNull } from "@/components/dashboard/db-blip";
 import type { ListQueryInput } from "@/lib/list-query";
 
 
@@ -24,29 +24,19 @@ async function MuridContent({
   if (user.role === "TERAPIS") redirect("/dashboard/sesi");
   const isAdmin = user.role === "ADMIN";
   const raw = toInput(await searchParams);
-  // Default tab Aktif bila ?status kosong.
-  const statusParam =
-    typeof raw.status === "string" ? raw.status : undefined;
-  const effectiveStatus = statusParam ?? "ACTIVE";
-  const result = await listStudentsForViewer({
-    ...raw,
-    status: effectiveStatus,
-  });
+  const result = await loadOrNull(() =>
+    listStudentsForViewer({
+      ...raw,
+      status: "ACTIVE",
+    }),
+  );
+  if (!result) return <DbBlip />;
 
   const flatParams: Record<string, string | undefined> = {
     q: typeof raw.q === "string" ? raw.q : undefined,
-    status: statusParam,
     sort: typeof raw.sort === "string" ? raw.sort : undefined,
     order: typeof raw.order === "string" ? raw.order : undefined,
   };
-
-  const statusTabs = isAdmin
-    ? [
-        { value: "ACTIVE", label: "Aktif" },
-        { value: "ARCHIVED", label: "Arsip" },
-        { value: "ALL", label: "Semua" },
-      ]
-    : [{ value: "ACTIVE", label: "Aktif" }];
 
   return (
     <main className="w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 md:px-8 lg:px-10">
@@ -56,9 +46,7 @@ async function MuridContent({
             Murid
           </h1>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-[var(--cermin-muted,#5c6b73)]">
-            {isAdmin
-              ? "Kelola profil murid, penugasan terapis, dan tautan orang tua. Hapus = arsip dengan alasan."
-              : "Daftar murid yang dapat Anda akses."}
+            Daftar murid aktif.
           </p>
         </div>
         {isAdmin ? (
@@ -71,19 +59,9 @@ async function MuridContent({
         ) : null}
       </div>
 
-      {isAdmin ? (
-        <div className="mt-6">
-          <ListStatusTabs
-            options={statusTabs}
-            defaultValue="ACTIVE"
-            label="Status murid"
-          />
-        </div>
-      ) : null}
-
-      <div className={isAdmin ? "mt-4" : "mt-6"}>
+      <div className="mt-6">
         <ListFilters
-          searchPlaceholder="Cari inisial atau telepon…"
+          searchPlaceholder="Cari inisial…"
           defaultSortValue="name:asc"
           sortOptions={[
             { value: "name:asc", label: "Nama A→Z" },
@@ -99,11 +77,7 @@ async function MuridContent({
           id="daftar-murid-heading"
           className="text-lg font-semibold text-[var(--text,#1f2933)]"
         >
-          {effectiveStatus === "ARCHIVED"
-            ? "Murid diarsipkan"
-            : effectiveStatus === "ALL"
-              ? "Semua murid"
-              : "Daftar murid"}
+          Daftar murid
         </h2>
         <StudentList students={result.items} isAdmin={isAdmin} />
         <ListPagination

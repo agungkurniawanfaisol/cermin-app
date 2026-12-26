@@ -9,8 +9,8 @@ describe("canAdvanceSessionPhase", () => {
     expect(canAdvanceSessionPhase("NOTES", "DONE")).toBe(true);
   });
 
-  it("rejects skip DOMAIN → POSTTEST", () => {
-    expect(canAdvanceSessionPhase("DOMAIN", "POSTTEST")).toBe(false);
+  it("allows DOMAIN → POSTTEST (evaluasi ada di tiap cerita)", () => {
+    expect(canAdvanceSessionPhase("DOMAIN", "POSTTEST")).toBe(true);
   });
 
   it("rejects skip QUIZ → NOTES", () => {

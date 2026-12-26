@@ -321,6 +321,7 @@ model Story {
   media              MediaAsset[]
   learningSessions   LearningSession[]
   domainProgress     SessionDomainProgress[]
+  evaluations        AssessmentQuestion[]
 
   // List cerita: filter kategori+status; status+sort updated/title
   @@index([categoryId, status])
@@ -503,7 +504,7 @@ model SessionDomainProgress {
   category      StoryCategory    @relation(fields: [categoryId], references: [id])
   story         Story            @relation(fields: [storyId], references: [id])
 
-  @@unique([sessionId, categoryId])
+  @@unique([sessionId, storyId])
   @@index([sessionId])
   @@index([categoryId])
   @@map("session_domain_progress")
@@ -519,12 +520,16 @@ model AssessmentQuestion {
   correctKey      String
   sortOrder       Int                @default(0)
   isActive        Boolean            @default(true)
+  /// Soal Evaluasi milik satu cerita. Null = bank Pretest/Posttest.
+  storyId         String?            @db.Uuid
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
   choices         AssessmentChoice[]
   responses       SessionAssessmentResponse[]
+  story           Story?             @relation(fields: [storyId], references: [id], onDelete: Cascade)
 
   @@index([bank, isActive, sortOrder])
+  @@index([storyId, isActive, sortOrder])
   @@map("assessment_questions")
 }
 

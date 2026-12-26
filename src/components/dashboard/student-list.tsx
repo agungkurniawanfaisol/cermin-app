@@ -1,18 +1,13 @@
 import Link from "next/link";
 import type { ListedStudent } from "@/server/actions/students";
 import { DeleteStudentDialog } from "@/components/dashboard/delete-student-dialog";
-import { formatDateShortId } from "@/lib/format-date";
+import { formatAgeId } from "@/lib/format-date";
 import { cn } from "cn";
 
 const STATUS_LABEL: Record<string, string> = {
   ACTIVE: "Aktif",
   ARCHIVED: "Arsip",
 };
-
-function formatDob(value: Date | null): string {
-  if (!value) return "—";
-  return formatDateShortId(value);
-}
 
 function StatusBadge({ status }: { status: string }) {
   const archived = status === "ARCHIVED";
@@ -81,21 +76,13 @@ export function StudentList({ students, isAdmin }: Props) {
                   <StatusBadge status={student.status} />
                 </div>
 
-                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                <dl className="mt-3 text-sm">
                   <div>
                     <dt className="text-xs text-[var(--cermin-muted,#5c6b73)]">
-                      Telepon
+                      Usia
                     </dt>
                     <dd className="text-[var(--text,#1f2933)]">
-                      {student.phone || "—"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-[var(--cermin-muted,#5c6b73)]">
-                      Lahir
-                    </dt>
-                    <dd className="text-[var(--text,#1f2933)]">
-                      {formatDob(student.dateOfBirth)}
+                      {formatAgeId(student.dateOfBirth)}
                     </dd>
                   </div>
                 </dl>
@@ -139,10 +126,7 @@ export function StudentList({ students, isAdmin }: Props) {
                 Inisial
               </th>
               <th className="px-4 py-3 font-medium text-[var(--text,#1f2933)]">
-                Telepon
-              </th>
-              <th className="px-4 py-3 font-medium text-[var(--text,#1f2933)]">
-                Tanggal lahir
+                Usia
               </th>
               <th className="px-4 py-3 font-medium text-[var(--text,#1f2933)]">
                 Status
@@ -180,10 +164,7 @@ export function StudentList({ students, isAdmin }: Props) {
                     ) : null}
                   </td>
                   <td className="px-4 py-3 text-[var(--cermin-muted,#5c6b73)]">
-                    {student.phone || "—"}
-                  </td>
-                  <td className="px-4 py-3 text-[var(--cermin-muted,#5c6b73)]">
-                    {formatDob(student.dateOfBirth)}
+                    {formatAgeId(student.dateOfBirth)}
                   </td>
                   <td className="px-4 py-3">
                     <StatusBadge status={student.status} />

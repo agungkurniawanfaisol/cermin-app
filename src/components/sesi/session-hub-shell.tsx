@@ -20,19 +20,17 @@ import { EvaluationPanel } from "@/components/belajar/evaluation-panel";
 import { ObservationPanel } from "@/components/belajar/observation-panel";
 import { Button } from "@/components/ui/button";
 
-type AssessPhase = "PRETEST" | "QUIZ" | "POSTTEST";
+type AssessPhase = "PRETEST" | "POSTTEST";
 
 type Props = {
   hub: SessionHubPayload;
   pretestQuestions: AssessmentQuestionForSession[];
-  quizQuestions: AssessmentQuestionForSession[];
   posttestQuestions: AssessmentQuestionForSession[];
 };
 
 export function SessionHubShell({
   hub: hubProp,
   pretestQuestions: pretestInit,
-  quizQuestions: quizInit,
   posttestQuestions: posttestInit,
 }: Props) {
   const router = useRouter();
@@ -42,13 +40,10 @@ export function SessionHubShell({
   const [pending, startTransition] = useTransition();
   const [assessLoading, setAssessLoading] = useState(false);
   const [pretestQuestions, setPretestQuestions] = useState(pretestInit);
-  const [quizQuestions, setQuizQuestions] = useState(quizInit);
   const [posttestQuestions, setPosttestQuestions] = useState(posttestInit);
   const [loadedKinds, setLoadedKinds] = useState<Set<AssessPhase>>(() => {
     const s = new Set<AssessPhase>();
-    // Fase aktif dari RSC sudah di-query (meski kosong).
     if (hubProp.phase === "PRETEST") s.add("PRETEST");
-    if (hubProp.phase === "QUIZ") s.add("QUIZ");
     if (hubProp.phase === "POSTTEST") s.add("POSTTEST");
     return s;
   });
@@ -72,20 +67,15 @@ export function SessionHubShell({
     setPretestQuestions(pretestInit);
   }, [pretestInit]);
   useEffect(() => {
-    setQuizQuestions(quizInit);
-  }, [quizInit]);
-  useEffect(() => {
     setPosttestQuestions(posttestInit);
   }, [posttestInit]);
 
   const activeQuestions =
     phase === "PRETEST"
       ? pretestQuestions
-      : phase === "QUIZ"
-        ? quizQuestions
-        : phase === "POSTTEST"
-          ? posttestQuestions
-          : null;
+      : phase === "POSTTEST"
+        ? posttestQuestions
+        : null;
 
   useEffect(() => {
     if (!activeQuestions || activeQuestions.length === 0) {
@@ -117,7 +107,6 @@ export function SessionHubShell({
     try {
       const rows = await listAssessmentQuestionsForSession(hub.id, kind);
       if (kind === "PRETEST") setPretestQuestions(rows);
-      else if (kind === "QUIZ") setQuizQuestions(rows);
       else setPosttestQuestions(rows);
       setLoadedKinds((prev) => {
         const next = new Set(prev).add(kind);
@@ -139,15 +128,14 @@ export function SessionHubShell({
     }
   }
 
-  // Prefetch Posttest begitu masuk Tes (termasuk refresh di fase QUIZ).
   useEffect(() => {
-    if (phase !== "QUIZ") return;
+    if (phase !== "DOMAIN" || !hub.allDomainsComplete) return;
     if (loadedKindsRef.current.has("POSTTEST")) return;
     void ensureQuestions("POSTTEST", { quiet: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per QUIZ entry
-  }, [phase]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sekali saat semua cerita selesai
+  }, [phase, hub.allDomainsComplete]);
 
-  function goPhase(next: "DOMAIN" | "QUIZ" | "POSTTEST" | "NOTES" | "DONE") {
+  function goPhase(next: "DOMAIN" | "POSTTEST" | "NOTES" | "DONE") {
     const prev = phaseRef.current;
     if (phaseAdvanceLockRef.current) return;
     if (!canAdvanceSessionPhase(prev, next)) {
@@ -188,10 +176,7 @@ export function SessionHubShell({
         }
 
         // Server dulu, baru bank soal — hindari Posttest kosong/skip.
-        if (next === "QUIZ") {
-          await ensureQuestions("QUIZ");
-          void ensureQuestions("POSTTEST", { quiet: true });
-        } else if (next === "POSTTEST") {
+        if (next === "POSTTEST") {
           await ensureQuestions("POSTTEST");
         }
       } finally {
@@ -206,21 +191,17 @@ export function SessionHubShell({
       : "";
 
   const headerCenter =
-    phase === "PRETEST" || phase === "QUIZ" || phase === "POSTTEST" ? (
+    phase === "PRETEST" || phase === "POSTTEST" ? (
       <div className="text-center">
         <p className="whitespace-nowrap text-lg font-semibold text-[var(--text,#1f2933)] sm:text-xl md:text-2xl">
-          {phase === "PRETEST"
-            ? "Pretest"
-            : phase === "POSTTEST"
-              ? "Posttest"
-              : "Tes"}
+          {phase === "PRETEST" ? "Pretest" : "Posttest"}
           {assessCountLabel}
         </p>
       </div>
     ) : phase === "DOMAIN" ? (
       <div className="text-center">
         <p className="text-lg font-semibold text-[var(--text,#1f2933)] sm:text-xl">
-          Domain
+          Cerita
         </p>
         <p className="mt-0.5 text-[11px] leading-tight text-[var(--cermin-muted,#5c6b73)] sm:text-xs">
           Selesaikan berurutan
@@ -241,7 +222,7 @@ export function SessionHubShell({
     );
 
   const assessKindReady =
-    phase === "PRETEST" || phase === "QUIZ" || phase === "POSTTEST"
+    phase === "PRETEST" || phase === "POSTTEST"
       ? loadedKinds.has(phase) && !assessLoading
       : false;
 
@@ -280,7 +261,7 @@ export function SessionHubShell({
           </p>
         ) : null}
 
-        {phase === "PRETEST" || phase === "QUIZ" || phase === "POSTTEST" ? (
+        {phase === "PRETEST" || phase === "POSTTEST" ? (
           !assessKindReady ? (
             <p
               className="px-4 py-12 text-center text-sm text-[var(--cermin-muted,#5c6b73)]"
@@ -294,19 +275,9 @@ export function SessionHubShell({
               sessionId={hub.id}
               kind="PRETEST"
               questions={pretestQuestions}
-              completeLabel="Lanjut ke Domain"
+              completeLabel="Lanjut ke Cerita"
               onProgress={setAssessProgress}
               onComplete={() => goPhase("DOMAIN")}
-            />
-          ) : phase === "QUIZ" ? (
-            <AssessmentPhase
-              key="QUIZ"
-              sessionId={hub.id}
-              kind="QUIZ"
-              questions={quizQuestions}
-              completeLabel="Lanjut ke Posttest"
-              onProgress={setAssessProgress}
-              onComplete={() => goPhase("POSTTEST")}
             />
           ) : (
             <AssessmentPhase
@@ -326,7 +297,7 @@ export function SessionHubShell({
             sessionId={hub.id}
             domains={hub.domains}
             allComplete={hub.allDomainsComplete}
-            onGoQuiz={() => goPhase("QUIZ")}
+            onGoPosttest={() => goPhase("POSTTEST")}
           />
         ) : null}
 

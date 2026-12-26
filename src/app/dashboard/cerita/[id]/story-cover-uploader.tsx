@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { deleteMedia, uploadMedia } from "@/server/actions/media";
-import { compressImage } from "@/lib/image-compress";
+import { compressImage, uploadImageErrorMessage } from "@/lib/image-compress";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -105,8 +105,8 @@ export function StoryCoverUploader({
         if (fileRef.current) fileRef.current.value = "";
         setMessage("Gambar utama tersimpan.");
         router.refresh();
-      } catch {
-        setError("Gagal mengunggah gambar utama.");
+      } catch (error) {
+        setError(uploadImageErrorMessage(error));
       }
     });
   }
@@ -166,7 +166,11 @@ export function StoryCoverUploader({
               accept="image/jpeg,image/png,image/webp"
               disabled={pending}
               className={fileInputClass}
-              onChange={(e) => onFileChange(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                e.target.value = "";
+                onFileChange(file);
+              }}
             />
             {fileName ? (
               <p className="text-xs text-[var(--cermin-muted,#5c6b73)]">

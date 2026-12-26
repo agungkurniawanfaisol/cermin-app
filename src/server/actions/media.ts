@@ -63,7 +63,7 @@ export async function uploadMedia(
     const user = await requireRole("ADMIN", "TERAPIS");
     const uploadLimit = checkRateLimit(
       `media:upload:${user.id}`,
-      40,
+      120,
       60 * 60 * 1000,
     );
     if (!uploadLimit.ok) {

@@ -10,10 +10,7 @@ import {
 } from "@/components/dashboard/dashboard-top-bar";
 import { getDashboardShellData } from "@/server/queries/dashboard-shell";
 import { AuthzError } from "@/server/policies/access";
-
-
-/** Auth chrome reads cookies — stream behind Suspense; page stays outside. */
-
+import { DbBlip } from "@/components/dashboard/db-blip";
 
 async function DashboardAside() {
   let data;
@@ -23,7 +20,7 @@ async function DashboardAside() {
     if (error instanceof AuthzError && (error.status === 401 || error.status === 403)) {
       redirect("/login");
     }
-    throw error;
+    return <DbBlip />;
   }
   return (
     <DashboardSidebar
@@ -42,7 +39,7 @@ async function DashboardHeader() {
     if (error instanceof AuthzError && (error.status === 401 || error.status === 403)) {
       redirect("/login");
     }
-    throw error;
+    return <DbBlip />;
   }
   return (
     <DashboardTopBar

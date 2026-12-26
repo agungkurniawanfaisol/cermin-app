@@ -4,7 +4,6 @@ import {
   CircleHelp,
   ClipboardList,
   Users,
-  UserCog,
 } from "lucide-react";
 import { ActionCard } from "@/components/dashboard/action-card";
 import { DashboardHero } from "@/components/dashboard/dashboard-hero";
@@ -13,6 +12,7 @@ import { SummaryStat } from "@/components/dashboard/summary-stat";
 import { InstallHint } from "@/components/pwa/install-hint";
 import { formatDateId, formatDateTimeId } from "@/lib/format-date";
 import { getDashboardSummary } from "@/server/queries/dashboard";
+import { DbBlip, loadOrNull } from "@/components/dashboard/db-blip";
 
 function studentStatLabel(role: string): string {
   if (role === "ADMIN") return "Murid aktif";
@@ -21,7 +21,8 @@ function studentStatLabel(role: string): string {
 }
 
 export default async function DashboardPage() {
-  const summary = await getDashboardSummary();
+  const summary = await loadOrNull(() => getDashboardSummary());
+  if (!summary) return <DbBlip />;
   const { user } = summary;
   const isAdmin = user.role === "ADMIN";
   const isTherapist = user.role === "TERAPIS";
@@ -153,14 +154,6 @@ export default async function DashboardPage() {
                   description="Mulai sesi dipandu atau tinjau riwayat singkat."
                   icon={ClipboardList}
                 />
-                {isAdmin ? (
-                  <ActionCard
-                    href="/dashboard/pengguna"
-                    title="Pengguna"
-                    description="Undang terapis atau orang tua, kelola undangan."
-                    icon={UserCog}
-                  />
-                ) : null}
               </>
             )}
           </div>

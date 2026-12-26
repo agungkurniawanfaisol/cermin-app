@@ -10,7 +10,7 @@ import {
   useTransition,
 } from "react";
 import { deleteMedia, uploadMedia } from "@/server/actions/media";
-import { compressImage } from "@/lib/image-compress";
+import { compressImage, uploadImageErrorMessage } from "@/lib/image-compress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -160,17 +160,21 @@ async function uploadSharedImage(opts: {
     return { ok: false, error: "Teks alternatif wajib diisi untuk gambar" };
   }
 
-  const file = await compressImage(opts.rawFile);
-  const formData = new FormData();
-  formData.set("file", file);
-  formData.set("storyId", opts.storyId);
-  formData.set("pageId", opts.pageId);
-  formData.set("kind", "IMAGE");
-  formData.set("altText", opts.altText.trim());
+  try {
+    const file = await compressImage(opts.rawFile);
+    const formData = new FormData();
+    formData.set("file", file);
+    formData.set("storyId", opts.storyId);
+    formData.set("pageId", opts.pageId);
+    formData.set("kind", "IMAGE");
+    formData.set("altText", opts.altText.trim());
 
-  const result = await uploadMedia(formData);
-  if (!result.ok) return { ok: false, error: result.error };
-  return { ok: true, data: result.data };
+    const result = await uploadMedia(formData);
+    if (!result.ok) return { ok: false, error: result.error };
+    return { ok: true, data: result.data };
+  } catch (error) {
+    return { ok: false, error: uploadImageErrorMessage(error) };
+  }
 }
 
 function toMediaItem(data: UploadedMediaPayload): PageMediaItem {
@@ -357,9 +361,11 @@ export const PageMediaUploader = forwardRef<
               type="file"
               disabled={pending}
               accept="image/jpeg,image/png,image/webp"
-              onChange={(e) =>
-                onStoryImageFileChange(e.target.files?.[0] ?? null)
-              }
+              onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                e.target.value = "";
+                onStoryImageFileChange(file);
+              }}
             />
             <p className="text-xs text-[var(--cermin-muted,#5c6b73)]">
               JPEG/PNG/WebP — dikompres otomatis, maks. 5 MB

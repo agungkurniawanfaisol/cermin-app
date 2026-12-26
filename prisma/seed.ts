@@ -646,7 +646,7 @@ const STANDARD_ASSESSMENT_SEED: SeedAssessmentQuestion[] = [
   },
 ];
 
-/** Tes setelah domain (bank QUIZ) — 2 soal. */
+/** Evaluasi tiap cerita (bank QUIZ + storyId) — 2 soal. */
 const QUIZ_ASSESSMENT_SEED: SeedAssessmentQuestion[] = [
   {
     prompt: "Temanmu sedang menunggu giliran. Apa yang kamu lakukan?",
@@ -689,13 +689,16 @@ async function uploadAssessmentPromptImage(
 async function createAssessmentSeedQuestions(
   bank: "STANDARD" | "QUIZ",
   rows: SeedAssessmentQuestion[],
+  storyId?: string,
+  sortStart = 0,
 ) {
-  let sort = 0;
+  let sort = sortStart;
   for (const q of rows) {
     const promptKey = await uploadAssessmentPromptImage(bank, sort);
     await prisma.assessmentQuestion.create({
       data: {
         bank,
+        storyId: storyId ?? null,
         prompt: q.prompt,
         correctKey: q.correctKey,
         sortOrder: sort++,
@@ -708,34 +711,48 @@ async function createAssessmentSeedQuestions(
 }
 
 async function ensureAssessmentBank() {
-  const expected = {
-    STANDARD: STANDARD_ASSESSMENT_SEED.length,
-    QUIZ: QUIZ_ASSESSMENT_SEED.length,
-  } as const;
-
-  for (const bank of ["STANDARD", "QUIZ"] as const) {
-    const count = await prisma.assessmentQuestion.count({ where: { bank } });
-    const want = expected[bank];
-    if (count === want) {
-      console.log(`  assessment ${bank} sudah ${count} soal — skip`);
-      continue;
-    }
-    if (count > 0) {
-      await prisma.assessmentChoice.deleteMany({
-        where: { question: { bank } },
-      });
-      await prisma.assessmentQuestion.deleteMany({ where: { bank } });
-      console.log(`  assessment ${bank}: reset ${count} → ${want}`);
-    }
-    const rows =
-      bank === "STANDARD" ? STANDARD_ASSESSMENT_SEED : QUIZ_ASSESSMENT_SEED;
-    await createAssessmentSeedQuestions(bank, rows);
-    console.log(
-      `  + assessment ${bank}:`,
-      want,
-      bank === "STANDARD" ? "soal (Pretest=Posttest + gambar)" : "soal (Tes + gambar)",
-    );
+  const bank = "STANDARD" as const;
+  const want = STANDARD_ASSESSMENT_SEED.length;
+  const count = await prisma.assessmentQuestion.count({
+    where: { bank, storyId: null },
+  });
+  if (count === want) {
+    console.log(`  assessment ${bank} sudah ${count} soal — skip`);
+    return;
   }
+  if (count > 0) {
+    await prisma.assessmentChoice.deleteMany({
+      where: { question: { bank, storyId: null } },
+    });
+    await prisma.assessmentQuestion.deleteMany({
+      where: { bank, storyId: null },
+    });
+    console.log(`  assessment ${bank}: reset ${count} → ${want}`);
+  }
+  await createAssessmentSeedQuestions(bank, STANDARD_ASSESSMENT_SEED);
+  console.log(`  + assessment ${bank}:`, want, "soal (Pretest=Posttest + gambar)");
+}
+
+/** Dua soal Evaluasi per cerita. Cerita yang sudah punya ≥2 soal tidak diubah. */
+async function ensureStoryEvaluations() {
+  const stories = await prisma.story.findMany({
+    select: { id: true, title: true },
+    orderBy: { title: "asc" },
+  });
+  let created = 0;
+  for (const story of stories) {
+    const existing = await prisma.assessmentQuestion.count({
+      where: { bank: "QUIZ", storyId: story.id },
+    });
+    if (existing >= QUIZ_ASSESSMENT_SEED.length) continue;
+    const missing = QUIZ_ASSESSMENT_SEED.slice(existing);
+    await createAssessmentSeedQuestions("QUIZ", missing, story.id, existing);
+    created += missing.length;
+    console.log(`  + evaluasi «${story.title}»: ${missing.length} soal`);
+  }
+  console.log(
+    `  evaluasi: ${created} soal baru, ${stories.length} cerita (target ${QUIZ_ASSESSMENT_SEED.length}/cerita)`,
+  );
 }
 
 function seedInitials(displayName: string, index: number): string {
@@ -1121,6 +1138,12 @@ async function ensureSession(opts: {
 }
 
 async function main() {
+  if (process.argv.includes("--evaluasi-only")) {
+    console.log("CERMIN seed — evaluasi 2 soal per cerita");
+    await ensureStoryEvaluations();
+    return;
+  }
+
   console.log("CERMIN seed — reset konten + 8 domain + asesmen");
 
   await wipeExceptStudents();
@@ -1545,6 +1568,8 @@ async function main() {
     mcqCount,
     `(of ${allPublishedPages.length} published pages)`,
   );
+
+  await ensureStoryEvaluations();
 
   // Tidak seed riwayat sesi — mulai dari 0 (hub Pretest → Domain → Posttest).
   const sessionCount = 0;

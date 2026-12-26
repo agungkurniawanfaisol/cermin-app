@@ -9,10 +9,10 @@ import { ClientRedirect } from "@/components/ui/client-redirect";
 
 /** Auth + Prisma — blocking route. */
 export const instant = false;
+import { listAssessmentQuestionsAdmin } from "@/server/actions/assessments";
 import {
   getStoryDetail,
   getStoryEditorShell,
-  listActiveCategories,
   listStoryVersions,
 } from "@/server/actions/stories";
 import { listActiveStudentsForSession } from "@/server/actions/students";
@@ -86,31 +86,46 @@ async function CeritaDetailContent({
   const canManage = user.role === "ADMIN";
 
   let shell: Awaited<ReturnType<typeof getStoryEditorShell>>;
-  let categories: Awaited<ReturnType<typeof listActiveCategories>> = [];
   let students: Awaited<ReturnType<typeof listActiveStudentsForSession>> = [];
   let detail: Awaited<ReturnType<typeof getStoryDetail>> | null = null;
   let versions: Awaited<ReturnType<typeof listStoryVersions>> = [];
+  let evaluationQuestions: Awaited<
+    ReturnType<typeof listAssessmentQuestionsAdmin>
+  > = [];
 
   try {
     const [
       shellResult,
-      categoryResult,
       studentResult,
       detailResult,
       versionResult,
+      evaluationResult,
     ] = await Promise.all([
       getStoryEditorShell(id),
-      canManage ? listActiveCategories() : Promise.resolve(null),
       canManage ? listActiveStudentsForSession() : Promise.resolve(null),
       getStoryDetail(id),
       canManage ? listStoryVersions(id) : Promise.resolve([]),
+      canManage
+        ? listAssessmentQuestionsAdmin({ bank: "QUIZ", storyId: id })
+        : Promise.resolve([]),
     ]);
     shell = shellResult;
-    categories =
-      categoryResult ?? [{ id: shell.categoryId, name: shell.category.name }];
     if (studentResult) students = studentResult;
     detail = detailResult;
     versions = versionResult;
+    evaluationQuestions = evaluationResult;
+    if (
+      !canManage &&
+      canEditContent(user, {
+        status: detail.status,
+        createdById: detail.createdById,
+      })
+    ) {
+      evaluationQuestions = await listAssessmentQuestionsAdmin({
+        bank: "QUIZ",
+        storyId: id,
+      });
+    }
   } catch (error) {
     // Jangan redirect()/notFound() — abort RSC memicu bug
     // Performance.measure negative timestamp di next dev (Turbopack).
@@ -165,28 +180,35 @@ async function CeritaDetailContent({
       id: "identitas",
       title: "Identitas cerita",
       short: "Identitas",
-      tip: "Tulis judul yang jelas untuk anak dan orang dewasa, pilih kategori aktif, lalu jelaskan deskripsi singkat serta tujuan belajar. Metadata ini muncul di daftar cerita dan membantu terapis lain memahami konteks.",
+      tip: "Tulis judul yang jelas. Judul ini yang muncul di daftar cerita.",
       done: identitasDone,
     },
     {
       id: "halaman",
-      title: "Halaman, teks, media, dan soal",
+      title: "Halaman, teks, dan gambar",
       short: "Halaman",
-      tip: `Susun alur cerita halaman demi halaman. Teks singkat dan tenang. Unggah gambar, suara narasi dibaca otomatis oleh sistem (Speech Synthesis), lalu opsional tambah satu soal per halaman. Saat ini: ${shell.pageCount} halaman · ${shell.pagesWithText} berteks · ${shell.pagesWithMedia} bermedia.`,
+      tip: `Buka satu halaman. Isi judul, gambar di kiri, teks di kanan. Satu tombol Simpan. Saat ini: ${shell.pageCount} halaman · ${shell.pagesWithText} berteks · ${shell.pagesWithMedia} bermedia.`,
       done: halamanDone,
+    },
+    {
+      id: "evaluasi",
+      title: "Evaluasi cerita",
+      short: "Evaluasi",
+      tip: "Soal A–D setelah anak selesai membaca cerita ini. Tiap soal dan jawaban boleh punya gambar.",
+      done: evaluationQuestions.some((q) => q.isActive),
     },
     {
       id: "preview",
       title: "Pratinjau mode belajar",
       short: "Preview",
-      tip: "Pratinjau tampilan seperti /belajar: foto murid, teks besar, ilustrasi umum, dan suara narasi otomatis — tanpa menyimpan sesi.",
+      tip: "Pratinjau tampilan seperti /belajar: teks besar, ilustrasi, dan suara narasi — tanpa menyimpan sesi.",
       done: previewDone,
     },
     {
       id: "status",
       title: "Status dan penerbitan",
       short: "Status",
-      tip: "Ajukan review, setujui, atau publikasikan sesuai peran Anda. Hanya cerita Terbit yang bisa dipilih untuk sesi child mode. Arsipkan jika cerita tidak lagi dipakai.",
+      tip: "Ajukan review, setujui, atau publikasikan sesuai peran Anda. Hanya cerita Terbit yang bisa dipilih untuk sesi child mode. Hapus jika cerita tidak lagi dipakai.",
       done: statusDone,
     },
   ];
@@ -209,25 +231,10 @@ async function CeritaDetailContent({
     })),
   }));
 
-  const previewPages = detail.pages.map((p) => ({
-    id: p.id,
-    sortOrder: p.sortOrder,
-    title: p.title,
-    bodyText: p.bodyText,
-    media: p.media.map((m) => ({
-      id: m.id,
-      kind: m.kind,
-      altText: m.altText,
-      sortOrder: m.sortOrder,
-      studentId: m.studentId,
-    })),
-  }));
-
   return (
     <StoryDetailClient
       storyId={shell.id}
       title={shell.title}
-      categoryName={shell.category.name}
       createdByName={shell.createdBy.name}
       statusLabel={statusLabel}
       status={shell.status as StoryStatusValue}
@@ -236,17 +243,13 @@ async function CeritaDetailContent({
       initialTab={active}
       targets={targets}
       meta={{
-        categoryId: shell.categoryId,
         title: shell.title,
-        description: shell.description,
-        learningObjectives: shell.learningObjectives,
         updatedAtIso: shell.updatedAt.toISOString(),
         coverMediaId: shell.coverMediaId,
       }}
-      categories={categories}
       students={students}
       pages={pages}
-      previewPages={previewPages}
+      evaluationQuestions={evaluationQuestions}
       versions={versions}
       canRestoreVersion={user.role === "ADMIN"}
       archivedReason={shell.archivedReason}
@@ -266,5 +269,14 @@ export default async function CeritaDetailPage({
   const raw = sp.tab;
   const initialTab =
     typeof raw === "string" ? raw : Array.isArray(raw) ? (raw[0] ?? null) : null;
+  if (initialTab === "preview" || initialTab === "priview") {
+    return (
+      <ClientRedirect
+        href={`/dashboard/cerita/${id}/pratinjau`}
+        message="Membuka pratinjau…"
+        variant="page"
+      />
+    );
+  }
   return <CeritaDetailContent id={id} initialTab={initialTab} />;
 }

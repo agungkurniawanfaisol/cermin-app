@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   /** Matikan nudge/TUI upgrade Next di `next dev` (mengganggu Docker). */
   experimental: {
     agentUpgrade: false,
+    serverActions: {
+      bodySizeLimit: "6mb",
+    },
   },
   turbopack: {
     rules: {

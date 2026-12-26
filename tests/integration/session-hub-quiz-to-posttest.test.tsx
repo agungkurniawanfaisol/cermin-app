@@ -65,10 +65,10 @@ vi.mock("@/components/belajar/observation-panel", () => ({
   ObservationPanel: () => <div data-testid="observation-panel" />,
 }));
 
-function hubQuiz(): SessionHubPayload {
+function hubCeritaDone(): SessionHubPayload {
   return {
     id: "session-1",
-    phase: "QUIZ",
+    phase: "DOMAIN",
     startedAt: new Date("2026-03-17T00:00:00Z"),
     endedAt: null,
     currentPageIndex: 0,
@@ -80,6 +80,7 @@ function hubQuiz(): SessionHubPayload {
         categoryId: "cat-1",
         name: "Domain 1",
         description: null,
+        coverMediaId: null,
         hasCover: false,
         storyId: "story-1",
         storyTitle: "Cerita 1",
@@ -93,32 +94,31 @@ function hubQuiz(): SessionHubPayload {
   };
 }
 
-describe("SessionHubShell QUIZ → POSTTEST", () => {
+describe("SessionHubShell Cerita → POSTTEST", () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
   });
 
-  it("after finishing QUIZ shows Posttest, not Catatan", async () => {
+  it("after all cerita shows Posttest, not Catatan", async () => {
     advanceSessionPhase.mockImplementation(async (input: { phase: string }) => ({
       ok: true,
       data: {
         phase: input.phase,
-        domains: hubQuiz().domains,
+        domains: hubCeritaDone().domains,
         allDomainsComplete: true,
       },
     }));
 
     render(
       <SessionHubShell
-        hub={hubQuiz()}
+        hub={hubCeritaDone()}
         pretestQuestions={[]}
-        quizQuestions={[]}
         posttestQuestions={[]}
       />,
     );
 
-    expect(screen.getByText("Tes")).toBeTruthy();
+    expect(screen.getByText("Cerita")).toBeTruthy();
 
     fireEvent.click(
       screen.getByRole("button", { name: "Lanjut ke Posttest" }),

@@ -40,7 +40,7 @@ export function AssignTherapistForm({
   if (therapists.length === 0) {
     return (
       <p className="text-sm text-[var(--cermin-muted,#5c6b73)]">
-        Belum ada terapis aktif. Undang terapis di halaman Pengguna.
+        Belum ada terapis aktif.
       </p>
     );
   }

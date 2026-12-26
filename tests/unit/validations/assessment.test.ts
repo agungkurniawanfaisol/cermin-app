@@ -32,6 +32,7 @@ describe("createAssessmentQuestionSchema", () => {
   it("accepts QUIZ bank with A–D and choice images", () => {
     const result = createAssessmentQuestionSchema.safeParse({
       bank: "QUIZ",
+      storyId: "6ba7b812-9dad-41d1-80b4-00c04fd430c8",
       prompt: "Pilih yang benar",
       correctKey: "C",
       choices: [

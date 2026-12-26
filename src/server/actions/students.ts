@@ -13,6 +13,10 @@ import { toActionError } from "@/lib/action-error";
 import { writeAudit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import {
+  sessionStartStatus,
+  type StudentSessionStartStatus,
+} from "@/lib/session-start-status";
+import {
   paginationMeta,
   parseListQuery,
   toListResult,
@@ -54,7 +58,6 @@ export type ListedStudent = {
   initials: string;
   displayName: string;
   fullName: string | null;
-  phone: string | null;
   dateOfBirth: Date | null;
   status: StudentStatus;
   archivedReason: string | null;
@@ -67,7 +70,6 @@ const studentListSelect = {
   initials: true,
   displayName: true,
   fullName: true,
-  phone: true,
   dateOfBirth: true,
   status: true,
   archivedReason: true,
@@ -143,7 +145,6 @@ export async function listStudentsForViewer(
   if (parsed.q) {
     const qOr: Prisma.StudentWhereInput[] = [
       { initials: { contains: parsed.q, mode: "insensitive" } },
-      { phone: { contains: parsed.q, mode: "insensitive" } },
     ];
     // Admin may still search real names to find legacy rows.
     if (user.role === "ADMIN") {
@@ -184,7 +185,7 @@ export async function listStudentsForViewer(
   return toListResult(items, meta);
 }
 
-export type StudentSessionStartStatus = "idle" | "open" | "done";
+export type { StudentSessionStartStatus } from "@/lib/session-start-status";
 
 export type StudentForSessionStart = {
   id: string;
@@ -192,6 +193,8 @@ export type StudentForSessionStart = {
   displayName: string;
   /** Status sesi terbaru murid (untuk warna kartu Mulai). */
   sessionStatus: StudentSessionStartStatus;
+  /** Sesi terbaru. Null jika murid belum pernah mulai. */
+  latestSessionId: string | null;
 };
 
 /** Compact active list for session start dropdown (capped). */
@@ -236,19 +239,26 @@ export const listActiveStudentsForSession = cache(async (): Promise<
     where: { studentId: { in: students.map((s) => s.id) } },
     orderBy: { startedAt: "desc" },
     distinct: ["studentId"],
-    select: { studentId: true, endedAt: true },
+    select: { id: true, studentId: true, endedAt: true, phase: true },
   });
   const statusByStudent = new Map(
     latestSessions.map((row) => [
       row.studentId,
-      row.endedAt ? ("done" as const) : ("open" as const),
+      {
+        sessionStatus: sessionStartStatus(row),
+        latestSessionId: row.id,
+      },
     ]),
   );
 
-  return students.map((s) => ({
-    ...s,
-    sessionStatus: statusByStudent.get(s.id) ?? "idle",
-  }));
+  return students.map((s) => {
+    const latest = statusByStudent.get(s.id);
+    return {
+      ...s,
+      sessionStatus: latest?.sessionStatus ?? "idle",
+      latestSessionId: latest?.latestSessionId ?? null,
+    };
+  });
 });
 
 export type StudentDetail = Omit<Student, "adminNotes" | "allergies"> & {

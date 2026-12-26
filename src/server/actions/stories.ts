@@ -150,7 +150,6 @@ const STORY_STATUSES = [
   "REVIEW",
   "APPROVED",
   "PUBLISHED",
-  "ARCHIVED",
   "ALL",
 ] as const;
 
@@ -174,7 +173,9 @@ export async function listStoriesForViewer(
     typeof raw.categoryId === "string" ? raw.categoryId.trim() : "";
   const categoryId = UUID_RE.test(categoryIdRaw) ? categoryIdRaw : undefined;
 
-  const and: Prisma.StoryWhereInput[] = [];
+  const and: Prisma.StoryWhereInput[] = [
+    { status: { not: StoryStatus.ARCHIVED } },
+  ];
 
   if (user.role === "ORANG_TUA") {
     and.push({ status: StoryStatus.PUBLISHED });
@@ -609,16 +610,28 @@ export async function createStory(
       };
     }
 
-    const category = await prisma.storyCategory.findFirst({
-      where: { id: parsed.data.categoryId, isActive: true },
-    });
-    if (!category) {
+    let categoryId = parsed.data.categoryId;
+    if (!categoryId) {
+      const first = await prisma.storyCategory.findFirst({
+        where: { isActive: true },
+        orderBy: { sortOrder: "asc" },
+        select: { id: true },
+      });
+      categoryId = first?.id;
+    } else {
+      const category = await prisma.storyCategory.findFirst({
+        where: { id: categoryId, isActive: true },
+        select: { id: true },
+      });
+      if (!category) categoryId = undefined;
+    }
+    if (!categoryId) {
       return { ok: false, error: "Kategori tidak ditemukan" };
     }
 
     const story = await prisma.story.create({
       data: {
-        categoryId: parsed.data.categoryId,
+        categoryId,
         title: parsed.data.title,
         description: parsed.data.description ?? "",
         learningObjectives: parsed.data.learningObjectives ?? "",
@@ -1122,10 +1135,10 @@ export async function transitionStoryStatus(
   }
 }
 
-/** Hapus lunak cerita — Admin; alasan + aktor tersimpan. */
+/** Hapus cerita — Admin. Hilang dari daftar, bukan status Arsip. */
 export async function archiveStory(
   input: ArchiveStoryInput,
-): Promise<ActionResult<{ id: string; status: StoryStatus }>> {
+): Promise<ActionResult<{ id: string }>> {
   try {
     const admin = await requireRole("ADMIN");
     const parsed = archiveStorySchema.safeParse(input);
@@ -1143,20 +1156,16 @@ export async function archiveStory(
     if (!story) {
       return { ok: false, error: "Cerita tidak ditemukan" };
     }
-    if (story.status === StoryStatus.ARCHIVED) {
-      return { ok: false, error: "Cerita sudah diarsipkan" };
-    }
 
-    const now = new Date();
-    const updated = await prisma.story.update({
-      where: { id: story.id },
-      data: {
-        status: StoryStatus.ARCHIVED,
-        archivedReason: parsed.data.reason,
-        archivedAt: now,
-        archivedById: admin.id,
-      },
-      select: { id: true, status: true },
+    await prisma.$transaction(async (tx) => {
+      await tx.learningSession.updateMany({
+        where: { storyId: story.id },
+        data: { storyId: null },
+      });
+      await tx.sessionDomainProgress.deleteMany({
+        where: { storyId: story.id },
+      });
+      await tx.story.delete({ where: { id: story.id } });
     });
 
     await writeAudit({
@@ -1166,14 +1175,14 @@ export async function archiveStory(
       entityId: story.id,
       metadata: {
         from: story.status,
-        to: StoryStatus.ARCHIVED,
         reason: parsed.data.reason,
         title: story.title.slice(0, 120),
+        deleted: true,
       },
     });
 
     revalidateStoryPaths(story.id);
-    return { ok: true, data: { id: updated.id, status: updated.status } };
+    return { ok: true, data: { id: story.id } };
   } catch (error) {
     return {
       ok: false,

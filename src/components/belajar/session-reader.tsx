@@ -23,6 +23,11 @@ import {
   type SessionForReader,
   type SessionReaderPage,
 } from "@/server/actions/sessions";
+import {
+  listStoryEvaluationQuestions,
+  type AssessmentQuestionForSession,
+} from "@/server/actions/assessments";
+import { AssessmentPhase } from "@/components/sesi/assessment-phase";
 import { ChangeStoryDialog } from "./change-story-dialog";
 import { EvaluationPanel } from "./evaluation-panel";
 import { ObservationPanel } from "./observation-panel";
@@ -82,7 +87,7 @@ function StoryPageSlide({
         ) : null}
         {page.storyImages.map((image, i) => (
           <PageImage
-            key={image.id}
+            key={`${page.id}-${image.id}`}
             image={image}
             variant={!portrait && i === 0 ? "portrait" : "story"}
           />
@@ -129,6 +134,9 @@ export function SessionReader({
   const pageIndexRef = useRef(initialPage);
   const [pageIndex, setPageIndex] = useState(initialPage);
   const [readingDone, setReadingDone] = useState(false);
+  const [storyEval, setStoryEval] = useState<
+    AssessmentQuestionForSession[] | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   /** Murid sesi tetap — ganti nama lewat keluar sesi dulu. */
@@ -344,9 +352,17 @@ export function SessionReader({
           categoryId,
           storyId: session.story.id,
         });
+        const questions = await listStoryEvaluationQuestions(
+          session.id,
+          session.story.id,
+        );
+        if (questions.length > 0) {
+          setStoryEval(questions);
+          return;
+        }
         const result = await completeDomain({
           sessionId: session.id,
-          categoryId,
+          storyId: session.story.id,
         });
         if (!result.ok) {
           setError(result.error);
@@ -411,6 +427,18 @@ export function SessionReader({
     );
   }
 
+  async function finishDomainAfterEval() {
+    const result = await completeDomain({
+      sessionId: session.id,
+      storyId: session.story.id,
+    });
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    router.push(hubBackHref);
+  }
+
   const isLastPage = pageIndex >= total - 1;
   const leafTransform =
     flipDir === "next"
@@ -440,10 +468,29 @@ export function SessionReader({
       }
     >
       <ThemeApply uiSkin={session.preference.uiSkin} />
+      {hubMode && storyEval ? (
+        <div className="flex h-dvh max-h-dvh flex-col overflow-y-auto bg-[var(--bg,#f7f4ef)]">
+          <AssessmentPhase
+            sessionId={session.id}
+            kind="QUIZ"
+            title="Evaluasi"
+            questions={storyEval}
+            completeLabel="Selesai cerita"
+            onComplete={() => {
+              startTransition(() => {
+                void finishDomainAfterEval();
+              });
+            }}
+          />
+        </div>
+      ) : null}
       <section
         ref={storyRef}
         aria-label="Layar cerita"
-        className="belajar-snap-page flex h-dvh max-h-dvh flex-col overflow-hidden"
+        className={`belajar-snap-page flex h-dvh max-h-dvh flex-col overflow-hidden${
+          hubMode && storyEval ? " hidden" : ""
+        }`}
+        aria-hidden={hubMode && storyEval ? true : undefined}
       >
         <header className="belajar-stage__header shrink-0 space-y-1 px-2 pt-[max(0.35rem,env(safe-area-inset-top))] pb-1 sm:px-4 sm:pt-2 md:px-6">
           <div className="flex items-center gap-2">
@@ -575,7 +622,7 @@ export function SessionReader({
                 {hubMode
                   ? pending
                     ? "…"
-                    : "Selesai domain"
+                    : "Selesai cerita"
                   : "Selesaikan Cerita"}
               </button>
             ) : (

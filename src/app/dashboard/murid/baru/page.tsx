@@ -1,7 +1,5 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { UserRole, UserStatus } from "@prisma/client";
-import { prisma } from "@/lib/db";
 import { AuthzError, requireRole } from "@/server/policies/access";
 import { CreateStudentForm } from "../create-student-form";
 
@@ -16,12 +14,6 @@ async function TambahMuridContent() {
     throw error;
   }
 
-  const parents = await prisma.user.findMany({
-    where: { role: UserRole.ORANG_TUA, status: UserStatus.ACTIVE },
-    select: { id: true, name: true, email: true },
-    orderBy: { name: "asc" },
-  });
-
   return (
     <main className="w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 md:px-8 lg:px-10">
       <p className="text-sm font-medium tracking-wide text-[var(--cermin-accent,#3d7c6b)] uppercase">
@@ -33,8 +25,7 @@ async function TambahMuridContent() {
             Tambah murid
           </h1>
           <p className="mt-2 text-sm text-[var(--cermin-muted,#5c6b73)]">
-            Isi profil murid. Setelah disimpan, Anda bisa menambahkan foto dan
-            penugasan.
+            Isi nama inisial, nama panggilan, dan usia.
           </p>
         </div>
         <Link
@@ -46,7 +37,7 @@ async function TambahMuridContent() {
       </div>
 
       <section className="mt-8 w-full">
-        <CreateStudentForm parents={parents} />
+        <CreateStudentForm />
       </section>
     </main>
   );

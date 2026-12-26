@@ -3,6 +3,8 @@
 import {
   AssessmentBank,
   AssessmentKind,
+  StoryStatus,
+  UserRole,
   type AssessmentQuestion,
 } from "@prisma/client";
 import { revalidatePath } from "next/cache";
@@ -18,7 +20,7 @@ import {
   uploadMcqImageObject,
   validateMcqImageFile,
 } from "@/lib/mcq-storage";
-import { AuthzError, requireRole, requireSession } from "@/server/policies/access";
+import { AuthzError, requireSession } from "@/server/policies/access";
 import {
   assessmentQuestionIdSchema,
   createAssessmentQuestionSchema,
@@ -71,6 +73,32 @@ export type AssessmentQuestionForSession = {
   }>;
   selectedKey: string | null;
 };
+
+async function assertCanEditEvaluation(
+  user: { id: string; role: string },
+  storyId: string | null,
+): Promise<void> {
+  if (!storyId) {
+    if (user.role !== UserRole.ADMIN) throw new AuthzError();
+    return;
+  }
+  const story = await prisma.story.findUnique({
+    where: { id: storyId },
+    select: { id: true, status: true, createdById: true },
+  });
+  if (!story) throw new AuthzError("Cerita tidak ditemukan", 404);
+  if (user.role === UserRole.ADMIN && story.status !== StoryStatus.ARCHIVED) {
+    return;
+  }
+  if (
+    user.role === UserRole.TERAPIS &&
+    story.status === StoryStatus.DRAFT &&
+    story.createdById === user.id
+  ) {
+    return;
+  }
+  throw new AuthzError();
+}
 
 function assertCanManageSession(
   user: { id: string; role: string },
@@ -139,19 +167,24 @@ async function signAdminQuestions(
   }));
 }
 
-export async function listAssessmentQuestionsAdmin(
-  bank?: "STANDARD" | "QUIZ",
-): Promise<AssessmentQuestionAdmin[]> {
-  await requireRole("ADMIN");
-  const parsed = listAssessmentQuestionsAdminSchema.safeParse(
-    bank ? { bank } : {},
-  );
+export async function listAssessmentQuestionsAdmin(filter?: {
+  bank?: "STANDARD" | "QUIZ";
+  storyId?: string;
+}): Promise<AssessmentQuestionAdmin[]> {
+  const user = await requireSession();
+  const parsed = listAssessmentQuestionsAdminSchema.safeParse(filter ?? {});
   if (!parsed.success) {
     throw new AuthzError("Data tidak valid", 404);
   }
+  await assertCanEditEvaluation(user, parsed.data.storyId ?? null);
 
   const rows = await prisma.assessmentQuestion.findMany({
-    where: parsed.data.bank ? { bank: parsed.data.bank } : undefined,
+    where: {
+      ...(parsed.data.bank ? { bank: parsed.data.bank } : {}),
+      ...(parsed.data.storyId
+        ? { storyId: parsed.data.storyId }
+        : { storyId: null }),
+    },
     orderBy: [{ bank: "asc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
     select: {
       id: true,
@@ -174,7 +207,10 @@ export async function uploadAssessmentImage(formData: FormData): Promise<
   ActionResult<{ storageKey: string; url: string }>
 > {
   try {
-    const admin = await requireRole("ADMIN");
+    const admin = await requireSession();
+    if (admin.role !== UserRole.ADMIN && admin.role !== UserRole.TERAPIS) {
+      throw new AuthzError();
+    }
     const slot = String(formData.get("slot") ?? "");
     const file = formData.get("file");
     if (!(file instanceof File)) {
@@ -221,7 +257,7 @@ export async function createAssessmentQuestion(
   input: CreateAssessmentQuestionInput,
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const admin = await requireRole("ADMIN");
+    const admin = await requireSession();
     const parsed = createAssessmentQuestionSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -231,8 +267,10 @@ export async function createAssessmentQuestion(
     }
 
     const bank = parsed.data.bank;
+    const storyId = parsed.data.storyId ?? null;
+    await assertCanEditEvaluation(admin, storyId);
     const maxSort = await prisma.assessmentQuestion.aggregate({
-      where: { bank },
+      where: storyId ? { storyId } : { bank, storyId: null },
       _max: { sortOrder: true },
     });
     const sortOrder =
@@ -241,6 +279,7 @@ export async function createAssessmentQuestion(
     const row = await prisma.assessmentQuestion.create({
       data: {
         bank,
+        storyId,
         prompt: parsed.data.prompt,
         promptImageKeys: parsed.data.promptImageKeys,
         correctKey: parsed.data.correctKey,
@@ -265,6 +304,7 @@ export async function createAssessmentQuestion(
     });
 
     revalidatePath("/dashboard/asesmen");
+    if (storyId) revalidatePath(`/dashboard/cerita/${storyId}`);
     return { ok: true, data: row };
   } catch (error) {
     return {
@@ -278,7 +318,7 @@ export async function updateAssessmentQuestion(
   input: UpdateAssessmentQuestionInput,
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const admin = await requireRole("ADMIN");
+    const admin = await requireSession();
     const parsed = updateAssessmentQuestionSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -292,11 +332,13 @@ export async function updateAssessmentQuestion(
       select: {
         id: true,
         bank: true,
+        storyId: true,
         promptImageKeys: true,
         choices: { select: { key: true, imageKey: true } },
       },
     });
     if (!existing) throw new AuthzError("Soal tidak ditemukan", 404);
+    await assertCanEditEvaluation(admin, existing.storyId);
 
     const nextPromptKeys = parsed.data.promptImageKeys;
     const nextChoiceKeys = new Set(
@@ -324,6 +366,7 @@ export async function updateAssessmentQuestion(
         where: { id: parsed.data.id },
         data: {
           bank: parsed.data.bank,
+          storyId: parsed.data.storyId ?? null,
           prompt: parsed.data.prompt,
           promptImageKeys: nextPromptKeys,
           correctKey: parsed.data.correctKey,
@@ -353,6 +396,7 @@ export async function updateAssessmentQuestion(
     });
 
     revalidatePath("/dashboard/asesmen");
+    if (existing.storyId) revalidatePath(`/dashboard/cerita/${existing.storyId}`);
     return { ok: true, data: { id: parsed.data.id } };
   } catch (error) {
     return {
@@ -366,7 +410,7 @@ export async function deactivateAssessmentQuestion(
   input: { id: string },
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const admin = await requireRole("ADMIN");
+    const admin = await requireSession();
     const parsed = assessmentQuestionIdSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -377,9 +421,10 @@ export async function deactivateAssessmentQuestion(
 
     const existing = await prisma.assessmentQuestion.findUnique({
       where: { id: parsed.data.id },
-      select: { id: true },
+      select: { id: true, storyId: true },
     });
     if (!existing) throw new AuthzError("Soal tidak ditemukan", 404);
+    await assertCanEditEvaluation(admin, existing.storyId);
 
     await prisma.assessmentQuestion.update({
       where: { id: parsed.data.id },
@@ -394,6 +439,7 @@ export async function deactivateAssessmentQuestion(
     });
 
     revalidatePath("/dashboard/asesmen");
+    if (existing.storyId) revalidatePath(`/dashboard/cerita/${existing.storyId}`);
     return { ok: true, data: { id: parsed.data.id } };
   } catch (error) {
     return {
@@ -401,6 +447,116 @@ export async function deactivateAssessmentQuestion(
       error: toActionError(error, "Gagal menonaktifkan soal asesmen"),
     };
   }
+}
+
+/** Pratinjau dewasa: soal Evaluasi cerita, termasuk kunci. Akses sama dengan detail cerita. */
+export async function listStoryEvaluationPreview(
+  storyId: string,
+): Promise<AssessmentQuestionAdmin[]> {
+  if (!zUuid(storyId)) throw new AuthzError("Data tidak valid", 404);
+  const user = await requireSession();
+  const story = await prisma.story.findUnique({
+    where: { id: storyId },
+    select: { status: true },
+  });
+  if (!story) throw new AuthzError("Cerita tidak ditemukan", 404);
+  if (user.role === "ORANG_TUA" && story.status !== StoryStatus.PUBLISHED) {
+    throw new AuthzError();
+  }
+  const rows = await prisma.assessmentQuestion.findMany({
+    where: { isActive: true, bank: AssessmentBank.QUIZ, storyId },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    select: {
+      id: true,
+      bank: true,
+      prompt: true,
+      promptImageKeys: true,
+      correctKey: true,
+      sortOrder: true,
+      isActive: true,
+      choices: {
+        orderBy: { key: "asc" },
+        select: { id: true, key: true, labelText: true, imageKey: true },
+      },
+    },
+  });
+  return signAdminQuestions(rows);
+}
+
+/** Soal Evaluasi milik cerita yang sedang dibaca. */
+export async function listStoryEvaluationQuestions(
+  sessionId: string,
+  storyId: string,
+): Promise<AssessmentQuestionForSession[]> {
+  const parsedSession = sessionIdSchema.safeParse({ sessionId });
+  if (!parsedSession.success || !zUuid(storyId)) {
+    throw new AuthzError("Data tidak valid", 404);
+  }
+
+  const user = await requireSession();
+  const session = await prisma.learningSession.findUnique({
+    where: { id: parsedSession.data.sessionId },
+    select: { id: true, ledByUserId: true, storyId: true },
+  });
+  if (!session) throw new AuthzError("Sesi tidak ditemukan", 404);
+  assertCanManageSession(user, session);
+  if (session.storyId && session.storyId !== storyId) {
+    throw new AuthzError("Cerita tidak cocok dengan sesi", 404);
+  }
+
+  const [questions, responses] = await Promise.all([
+    prisma.assessmentQuestion.findMany({
+      where: { isActive: true, bank: AssessmentBank.QUIZ, storyId },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        prompt: true,
+        promptImageKeys: true,
+        sortOrder: true,
+        choices: {
+          orderBy: { key: "asc" },
+          select: { key: true, labelText: true, imageKey: true },
+        },
+      },
+    }),
+    prisma.sessionAssessmentResponse.findMany({
+      where: { sessionId: session.id, phase: AssessmentKind.QUIZ },
+      select: { questionId: true, selectedKey: true },
+    }),
+  ]);
+
+  const keys: string[] = [];
+  for (const q of questions) {
+    keys.push(...q.promptImageKeys);
+    for (const c of q.choices) {
+      if (c.imageKey) keys.push(c.imageKey);
+    }
+  }
+  const urlMap = await createMcqImagesSignedUrlMap(keys);
+  const selectedByQuestion = new Map(
+    responses.map((r) => [r.questionId, r.selectedKey]),
+  );
+
+  return questions.map((q) => ({
+    id: q.id,
+    prompt: q.prompt,
+    promptImageUrls: q.promptImageKeys
+      .map((k) => urlMap.get(k) ?? null)
+      .filter((u): u is string => Boolean(u)),
+    sortOrder: q.sortOrder,
+    choices: q.choices.map((c) => ({
+      key: c.key,
+      labelText: c.labelText,
+      imageUrl: c.imageKey ? (urlMap.get(c.imageKey) ?? null) : null,
+    })),
+    selectedKey: selectedByQuestion.get(q.id) ?? null,
+  }));
+}
+
+function zUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    value,
+  );
 }
 
 export async function listAssessmentQuestionsForSession(
@@ -438,7 +594,7 @@ export async function listAssessmentQuestionsForSession(
   // QUIZ: findMany dulu; bank kosong → fallback STANDARD (tanpa count terpisah).
   const [preferredQuestions, responses] = await Promise.all([
     prisma.assessmentQuestion.findMany({
-      where: { isActive: true, bank: preferredBank },
+      where: { isActive: true, bank: preferredBank, storyId: null },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       select: questionSelect,
     }),
@@ -448,17 +604,7 @@ export async function listAssessmentQuestionsForSession(
     }),
   ]);
 
-  let questions = preferredQuestions;
-  if (
-    preferredBank === AssessmentBank.QUIZ &&
-    preferredQuestions.length === 0
-  ) {
-    questions = await prisma.assessmentQuestion.findMany({
-      where: { isActive: true, bank: AssessmentBank.STANDARD },
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      select: questionSelect,
-    });
-  }
+  const questions = preferredQuestions;
 
   const keys: string[] = [];
   for (const q of questions) {
@@ -510,6 +656,7 @@ export async function submitAssessmentAnswer(
           ledByUserId: true,
           endedAt: true,
           phase: true,
+          storyId: true,
         },
       }),
       prisma.assessmentQuestion.findUnique({
@@ -517,6 +664,7 @@ export async function submitAssessmentAnswer(
         select: {
           id: true,
           bank: true,
+          storyId: true,
           isActive: true,
           correctKey: true,
           choices: { select: { key: true } },
@@ -533,7 +681,14 @@ export async function submitAssessmentAnswer(
       throw new AuthzError("Soal tidak ditemukan", 404);
     }
 
+    const storyEval =
+      session.phase === "DOMAIN" &&
+      question.bank === AssessmentBank.QUIZ &&
+      question.storyId != null &&
+      question.storyId === session.storyId;
+
     if (
+      !storyEval &&
       session.phase !== "PRETEST" &&
       session.phase !== "POSTTEST" &&
       session.phase !== "QUIZ"
@@ -541,17 +696,18 @@ export async function submitAssessmentAnswer(
       return { ok: false, error: "Fase sesi tidak cocok untuk soal asesmen" };
     }
 
-    const expectedBank = bankForSessionPhase(session.phase);
-    const bankOk =
-      question.bank === expectedBank ||
-      (session.phase === "QUIZ" &&
-        expectedBank === AssessmentBank.QUIZ &&
-        question.bank === AssessmentBank.STANDARD);
-    if (!bankOk) {
-      return { ok: false, error: "Soal tidak cocok untuk fase ini" };
+    if (!storyEval) {
+      const expectedBank = bankForSessionPhase(
+        session.phase as "PRETEST" | "POSTTEST" | "QUIZ",
+      );
+      if (question.bank !== expectedBank || question.storyId != null) {
+        return { ok: false, error: "Soal tidak cocok untuk fase ini" };
+      }
     }
 
-    const responsePhase = kindForSessionPhase(session.phase);
+    const responsePhase = storyEval
+      ? AssessmentKind.QUIZ
+      : kindForSessionPhase(session.phase as "PRETEST" | "POSTTEST" | "QUIZ");
 
     const allowedKeys = new Set(question.choices.map((c) => c.key));
     if (!allowedKeys.has(parsed.data.selectedKey)) {

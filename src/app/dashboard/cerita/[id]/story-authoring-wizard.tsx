@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import {
   BookOpen,
   Check,
+  ClipboardList,
   Eye,
   FileText,
   Send,
@@ -28,6 +29,7 @@ export type AuthoringStepMeta = {
 const STEP_ICONS: Record<AuthoringStepId, typeof FileText> = {
   identitas: FileText,
   halaman: BookOpen,
+  evaluasi: ClipboardList,
   preview: Eye,
   status: Send,
 };
@@ -88,7 +90,7 @@ export function StoryAuthoringWizard({
         </div>
 
         <ol
-          className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
+          className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5"
           aria-label="Daftar langkah"
           role="tablist"
         >

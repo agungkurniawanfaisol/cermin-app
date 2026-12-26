@@ -78,7 +78,7 @@ export function DeleteStoryDialog({
         return;
       }
       onOpenChange(false);
-      router.refresh();
+      router.push("/dashboard/cerita");
     });
   }
 
@@ -143,8 +143,8 @@ export function DeleteStoryDialog({
               <span className="font-medium text-[var(--text,#1f2933)]">
                 {title}
               </span>{" "}
-              akan diarsipkan (bukan dihapus permanen). Tidak bisa diedit lagi.
-              Riwayat sesi tetap ada. Alasan dan nama Anda tercatat untuk audit.
+              hilang dari daftar. Tidak masuk arsip. Riwayat sesi tetap, tanpa
+              cerita ini. Alasan tercatat untuk audit.
             </DialogDescription>
           </DialogHeader>
 

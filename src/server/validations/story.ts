@@ -24,7 +24,7 @@ export function canTransitionStoryStatus(from: string, to: string): boolean {
 }
 
 export const createStorySchema = z.object({
-  categoryId: z.string().uuid("ID kategori tidak valid"),
+  categoryId: z.string().uuid("ID kategori tidak valid").optional(),
   title: z.string().min(1, "Judul wajib").max(200),
   description: z.string().max(5000).optional(),
   learningObjectives: z.string().max(5000).optional(),

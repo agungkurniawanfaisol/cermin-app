@@ -19,44 +19,42 @@ export type PreviewPage = {
   media: PreviewPageMedia[];
 };
 
-export type PreviewStudentOption = {
+export type PreviewEvaluation = {
   id: string;
-  displayName: string;
+  prompt: string;
+  promptImageUrls: Array<string | null>;
+  correctKey: string;
+  choices: Array<{
+    key: string;
+    labelText: string;
+    imageUrl: string | null;
+  }>;
 };
 
 type Props = {
   title: string;
   pages: PreviewPage[];
-  students: PreviewStudentOption[];
+  evaluations: PreviewEvaluation[];
 };
 
-function resolvePageMedia(
-  media: PreviewPageMedia[],
-  studentId: string | null,
-) {
-  const imagesAll = media
-    .filter((m) => m.kind === "IMAGE")
+function resolvePageMedia(media: PreviewPageMedia[]) {
+  const shared = media
+    .filter((m) => m.kind === "IMAGE" && m.studentId == null)
     .sort((a, b) => a.sortOrder - b.sortOrder);
-  const personalized = studentId
-    ? imagesAll.filter((m) => m.studentId === studentId)
-    : [];
-  const shared = imagesAll.filter((m) => m.studentId == null);
   const storyAudios = media
     .filter((m) => m.kind === "AUDIO" && m.studentId == null)
     .sort((a, b) => a.sortOrder - b.sortOrder);
 
   return {
-    portraitImage: personalized[0]
-      ? { id: personalized[0].id, altText: personalized[0].altText }
-      : null,
     storyImages: shared.map((m) => ({ id: m.id, altText: m.altText })),
     storyAudios: storyAudios.map((m) => ({ id: m.id, altText: m.altText })),
   };
 }
 
-export function StoryPreviewPanel({ title, pages, students }: Props) {
+export function StoryPreviewPanel({ title, pages, evaluations }: Props) {
   const [pageIndex, setPageIndex] = useState(0);
-  const [studentId, setStudentId] = useState(students[0]?.id ?? "");
+  const [showEval, setShowEval] = useState(false);
+  const [evalIndex, setEvalIndex] = useState(0);
 
   const total = pages.length;
   const progressPct = total > 0 ? ((pageIndex + 1) / total) * 100 : 0;
@@ -72,9 +70,9 @@ export function StoryPreviewPanel({ title, pages, students }: Props) {
     if (!page) return null;
     return {
       page,
-      media: resolvePageMedia(page.media, studentId || null),
+      media: resolvePageMedia(page.media),
     };
-  }, [pages, pageIndex, studentId]);
+  }, [pages, pageIndex]);
 
   const goToPage = useCallback(
     (index: number) => {
@@ -84,12 +82,126 @@ export function StoryPreviewPanel({ title, pages, students }: Props) {
     [total],
   );
 
-  if (total === 0) {
+  if (total === 0 && !showEval) {
     return (
       <div className="rounded-xl border-2 border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-ground,#eef3f0)] px-4 py-8 sm:px-6">
         <p className="text-lg text-[#5c6b73]">
           Cerita ini belum punya halaman.
         </p>
+        <button
+          type="button"
+          onClick={() => setShowEval(true)}
+          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#3d7c6b] px-4 text-sm font-semibold text-white"
+        >
+          Lihat evaluasi
+        </button>
+      </div>
+    );
+  }
+
+  if (showEval) {
+    const question = evaluations[evalIndex] ?? null;
+    return (
+      <div className="w-full overflow-hidden rounded-xl border-2 border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-ground,#eef3f0)]">
+        <p className="border-b border-[var(--belajar-line,#c5d4cc)] px-4 py-3 text-sm text-[#5c6b73] sm:px-6">
+          Pratinjau evaluasi. Jawaban tidak disimpan.
+        </p>
+        {question ? (
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-4 sm:px-6 sm:py-6">
+            <p className="text-center text-sm font-medium text-[#5c6b73]">
+              Evaluasi · soal {evalIndex + 1} dari {evaluations.length}
+            </p>
+            <h2 className="text-center text-2xl font-semibold leading-snug text-[#1f2933] sm:text-3xl">
+              {question.prompt}
+            </h2>
+            {question.promptImageUrls.some(Boolean) ? (
+              <ul className="flex flex-wrap justify-center gap-3">
+                {question.promptImageUrls.map((url) =>
+                  url ? (
+                    <li key={url}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={url}
+                        alt=""
+                        className="max-h-44 w-auto rounded-2xl border border-[var(--belajar-line,#c5d4cc)] object-contain sm:max-h-56"
+                      />
+                    </li>
+                  ) : null,
+                )}
+              </ul>
+            ) : null}
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {question.choices.map((choice) => {
+                const correct = choice.key === question.correctKey;
+                return (
+                  <li
+                    key={choice.key}
+                    className={`flex min-h-16 items-start gap-3 rounded-2xl border px-4 py-4 ${
+                      correct
+                        ? "border-[var(--accent,#3d7c6b)] bg-[var(--accent-soft,#e6f2ee)]"
+                        : "border-[var(--belajar-line,#c5d4cc)] bg-white"
+                    }`}
+                  >
+                    <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft,#e6f2ee)] text-lg font-bold text-[var(--accent,#3d7c6b)]">
+                      {choice.key}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-2">
+                      {choice.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={choice.imageUrl}
+                          alt=""
+                          className="max-h-36 w-full rounded-xl object-contain"
+                        />
+                      ) : null}
+                      {choice.labelText ? (
+                        <span className="text-lg leading-snug text-[#1f2933]">
+                          {choice.labelText}
+                        </span>
+                      ) : null}
+                      {correct ? (
+                        <span className="text-sm font-medium text-[var(--success,#2f6f4e)]">
+                          Jawaban benar
+                        </span>
+                      ) : null}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : (
+          <p className="px-4 py-8 text-center text-lg text-[#5c6b73] sm:px-6">
+            Cerita ini belum punya evaluasi.
+          </p>
+        )}
+        <nav className="flex items-center justify-center gap-3 px-4 pb-4 sm:px-6" aria-label="Navigasi evaluasi">
+          <button
+            type="button"
+            onClick={() => {
+              if (evalIndex === 0) {
+                setShowEval(false);
+                return;
+              }
+              setEvalIndex((n) => n - 1);
+            }}
+            aria-label={evalIndex === 0 ? "Kembali ke cerita" : "Soal sebelumnya"}
+            className="inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-[var(--belajar-line,#c5d4cc)] bg-white px-4 text-sm font-semibold text-[#1f2933]"
+          >
+            {evalIndex === 0 ? "Cerita" : "←"}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setEvalIndex((n) => Math.min(evaluations.length - 1, n + 1))
+            }
+            disabled={!question || evalIndex >= evaluations.length - 1}
+            aria-label="Soal berikutnya"
+            className="inline-flex size-11 items-center justify-center rounded-xl border-2 border-[#3d7c6b] bg-[#3d7c6b] text-white disabled:opacity-40"
+          >
+            →
+          </button>
+        </nav>
       </div>
     );
   }
@@ -97,8 +209,7 @@ export function StoryPreviewPanel({ title, pages, students }: Props) {
   if (!current) return null;
 
   const { page, media } = current;
-  const hasLeftImage =
-    Boolean(media.portraitImage) || media.storyImages.length > 0;
+  const hasLeftImage = media.storyImages.length > 0;
 
   return (
     <div className="w-full overflow-hidden rounded-xl border-2 border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-ground,#eef3f0)]">
@@ -140,47 +251,18 @@ export function StoryPreviewPanel({ title, pages, students }: Props) {
               style={{ width: `${progressPct}%` }}
             />
           </div>
-          <div className="flex max-w-md items-center gap-2 pb-3">
-            <label
-              htmlFor="preview-student"
-              className="shrink-0 text-sm font-medium text-[#5c6b73]"
-            >
-              Murid
-            </label>
-            {students.length > 0 ? (
-              <select
-                id="preview-student"
-                value={studentId}
-                onChange={(e) => setStudentId(e.target.value)}
-                className="min-h-11 w-full rounded-lg border border-[var(--belajar-line,#c5d4cc)] bg-white px-2.5 text-base font-semibold text-[#1f2933]"
-              >
-                {students.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.displayName}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <p className="rounded-xl border-2 border-dashed border-[var(--belajar-line,#c5d4cc)] bg-white px-4 py-3 text-base text-[#5c6b73]">
-                Belum ada murid aktif.
-              </p>
-            )}
-          </div>
         </header>
 
         <div className="belajar-book">
           <article className="belajar-book__page" aria-label="Halaman cerita">
             <div className="grid gap-4 px-4 pb-4 sm:px-6 md:grid-cols-2 md:items-stretch md:gap-6">
               <div className="belajar-portrait flex flex-col items-center justify-center gap-2 p-3 sm:p-4">
-                {media.portraitImage ? (
-                  <PageImage
-                    key={`${media.portraitImage.id}-${studentId}`}
-                    image={media.portraitImage}
-                    variant="portrait"
-                  />
-                ) : null}
                 {media.storyImages.map((image) => (
-                  <PageImage key={image.id} image={image} variant="story" />
+                  <PageImage
+                    key={`${page.id}-${image.id}`}
+                    image={image}
+                    variant="story"
+                  />
                 ))}
                 {!hasLeftImage ? (
                   <p
@@ -224,15 +306,28 @@ export function StoryPreviewPanel({ title, pages, students }: Props) {
             >
               ←
             </button>
-            <button
-              type="button"
-              onClick={() => goToPage(pageIndex + 1)}
-              disabled={pageIndex >= total - 1}
-              aria-label="Berikutnya"
-              className="inline-flex size-11 items-center justify-center rounded-xl border-2 border-[#3d7c6b] bg-[#3d7c6b] text-white disabled:opacity-40"
-            >
-              →
-            </button>
+            {pageIndex >= total - 1 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setEvalIndex(0);
+                  setShowEval(true);
+                }}
+                aria-label="Lihat evaluasi"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-[#3d7c6b] bg-[#3d7c6b] px-4 text-sm font-semibold text-white"
+              >
+                Evaluasi
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => goToPage(pageIndex + 1)}
+                aria-label="Berikutnya"
+                className="inline-flex size-11 items-center justify-center rounded-xl border-2 border-[#3d7c6b] bg-[#3d7c6b] text-white"
+              >
+                →
+              </button>
+            )}
           </div>
         </nav>
       </div>

@@ -37,8 +37,7 @@ export function navItemsForRole(role: string): DashboardNavItem[] {
     { href: "/dashboard/sesi", label: "Sesi" },
     ...(role === "ADMIN"
       ? [
-          { href: "/dashboard/asesmen", label: "Asesmen" },
-          { href: "/dashboard/pengguna", label: "Pengguna" },
+          { href: "/dashboard/asesmen", label: "Test" },
         ]
       : []),
     { href: "/dashboard/bantuan", label: "Bantuan" },

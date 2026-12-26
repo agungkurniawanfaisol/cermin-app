@@ -7,14 +7,11 @@ import { createStory } from "@/server/actions/stories";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-
-type CategoryOption = { id: string; name: string };
 
 const ROADMAP = [
   {
     title: "Buat draf identitas",
-    body: "Pilih kategori, judul, dan tujuan belajar — langkah ini.",
+    body: "Isi judul cerita — langkah ini.",
   },
   {
     title: "Susun halaman & media",
@@ -26,16 +23,9 @@ const ROADMAP = [
   },
 ] as const;
 
-export function CreateStoryForm({
-  categories,
-}: {
-  categories: CategoryOption[];
-}) {
+export function CreateStoryForm() {
   const router = useRouter();
-  const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "");
   const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [learningObjectives, setLearningObjectives] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -43,12 +33,7 @@ export function CreateStoryForm({
     e.preventDefault();
     setError(null);
     startTransition(async () => {
-      const result = await createStory({
-        categoryId,
-        title,
-        description: description || undefined,
-        learningObjectives: learningObjectives || undefined,
-      });
+      const result = await createStory({ title });
       if (!result.ok) {
         setError(result.error);
         return;
@@ -56,14 +41,6 @@ export function CreateStoryForm({
       router.push(`/dashboard/cerita/${result.data.id}`);
       router.refresh();
     });
-  }
-
-  if (categories.length === 0) {
-    return (
-      <p className="text-sm text-[var(--cermin-muted,#5c6b73)]">
-        Tidak ada kategori aktif. Jalankan seed database terlebih dahulu.
-      </p>
-    );
   }
 
   return (
@@ -78,26 +55,8 @@ export function CreateStoryForm({
             untuk halaman, media, soal pilihan, dan status.
           </p>
         </div>
-        <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2 sm:col-span-1">
-            <Label htmlFor="story-category">Kategori</Label>
-            <select
-              id="story-category"
-              name="categoryId"
-              required
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              disabled={pending}
-              className="flex h-11 w-full rounded-lg border border-[var(--border,#d9e2ec)] bg-white px-3 text-base text-[var(--text,#1f2933)]"
-            >
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-2 sm:col-span-1">
+        <form onSubmit={onSubmit} className="grid gap-4">
+          <div className="space-y-2">
             <Label htmlFor="story-title">Judul</Label>
             <Input
               id="story-title"
@@ -109,31 +68,7 @@ export function CreateStoryForm({
               placeholder="Contoh: Antri di kantin"
             />
           </div>
-          <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="story-desc">Deskripsi (opsional)</Label>
-            <Textarea
-              id="story-desc"
-              name="description"
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              disabled={pending}
-              placeholder="Ringkas situasi yang dilatih."
-            />
-          </div>
-          <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="story-objectives">Tujuan belajar (opsional)</Label>
-            <Textarea
-              id="story-objectives"
-              name="learningObjectives"
-              rows={2}
-              value={learningObjectives}
-              onChange={(e) => setLearningObjectives(e.target.value)}
-              disabled={pending}
-              placeholder="Apa yang diharapkan berubah setelah sesi?"
-            />
-          </div>
-          <div className="flex w-full flex-col gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
+          <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-end">
             <Button
               type="submit"
               className="min-h-11 w-full sm:w-auto"

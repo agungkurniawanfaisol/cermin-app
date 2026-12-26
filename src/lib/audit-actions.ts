@@ -46,5 +46,6 @@ export const OPTIONAL_AUDIT_ACTIONS = [
   "page.mcq.upsert",
   "page.mcq.delete",
   "session.mcq.response",
+  "session.reset",
   "story.version.restore",
 ] as const;

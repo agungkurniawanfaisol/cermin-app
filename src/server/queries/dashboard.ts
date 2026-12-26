@@ -66,7 +66,7 @@ function buildSessionWhere(
 
 function tipForRole(role: SessionUser["role"]): string {
   if (role === "ADMIN") {
-    return "Kelola undangan pengguna, pastikan murid punya terapis, lalu mulai sesi belajar pertama.";
+    return "Pastikan murid punya terapis, lalu mulai sesi belajar pertama.";
   }
   if (role === "TERAPIS") {
     return "Buka halaman Sesi, pilih murid dan cerita yang siap, lalu jalankan sesi bersama.";

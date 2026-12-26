@@ -16,6 +16,7 @@ type Props = {
   questions: AssessmentQuestionForSession[];
   onComplete: () => void;
   completeLabel: string;
+  title?: string;
   onProgress?: (progress: { current: number; total: number }) => void;
 };
 
@@ -31,8 +32,10 @@ export function AssessmentPhase({
   questions,
   onComplete,
   completeLabel,
+  title,
   onProgress,
 }: Props) {
+  const heading = title ?? kindLabel(kind);
   const [index, setIndex] = useState(() => {
     const firstUnanswered = questions.findIndex((q) => !q.selectedKey);
     return firstUnanswered >= 0 ? firstUnanswered : Math.max(0, questions.length - 1);
@@ -100,7 +103,7 @@ export function AssessmentPhase({
     return (
       <div className="flex w-full flex-col items-center gap-4 px-4 py-8 text-center sm:px-6 md:px-8">
         <p className="text-base text-[var(--cermin-muted,#5c6b73)] sm:text-lg">
-          Belum ada soal {kindLabel(kind)}. Lanjut ke tahap berikutnya.
+          Belum ada soal {heading}. Lanjut ke tahap berikutnya.
         </p>
         <Button type="button" onClick={onComplete} className="min-h-12 px-6 text-base">
           {completeLabel}
@@ -166,6 +169,9 @@ export function AssessmentPhase({
   return (
     <>
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-4 sm:max-w-4xl sm:gap-6 sm:px-6 sm:py-6 md:max-w-5xl md:gap-7 md:px-8 md:py-8 lg:max-w-6xl">
+        <p className="text-center text-sm font-medium text-[var(--cermin-muted,#5c6b73)]">
+          {heading}
+        </p>
         <h2 className="text-center text-2xl font-semibold leading-snug text-[var(--text,#1f2933)] sm:text-3xl md:text-4xl md:leading-tight">
           {current.prompt}
         </h2>

@@ -27,13 +27,6 @@ type Props = {
   canArchive?: boolean;
 };
 
-function descriptionSnippet(text: string): string {
-  const t = text.replace(/\s+/g, " ").trim();
-  if (!t) return "Belum ada deskripsi.";
-  if (t.length <= 110) return t;
-  return `${t.slice(0, 109)}…`;
-}
-
 function ContinueIcon({ primary }: { primary: boolean }) {
   return primary ? (
     <PencilLine className="size-5" aria-hidden />
@@ -97,15 +90,14 @@ export function StoryList({
                     {story.title}
                   </button>
                   <div className="flex shrink-0 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setDetailId(story.id)}
+                    <Link
+                      href={`/dashboard/cerita/${story.id}/pratinjau`}
                       className={iconBtnOutline}
-                      aria-label={`Detail dan pratinjau: ${story.title}`}
-                      title="Detail & pratinjau"
+                      aria-label={`Pratinjau: ${story.title}`}
+                      title="Pratinjau"
                     >
                       <Eye className="size-5" aria-hidden />
-                    </button>
+                    </Link>
                     <Link
                       href={href}
                       className={
@@ -127,18 +119,7 @@ export function StoryList({
                     ) : null}
                   </div>
                 </div>
-                <p className="mt-2 text-sm text-[var(--cermin-muted,#5c6b73)]">
-                  {descriptionSnippet(story.description)}
-                </p>
                 <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-                  <div>
-                    <dt className="text-xs text-[var(--cermin-muted,#5c6b73)]">
-                      Kategori
-                    </dt>
-                    <dd className="text-[var(--text,#1f2933)]">
-                      {story.category.name}
-                    </dd>
-                  </div>
                   <div>
                     <dt className="text-xs text-[var(--cermin-muted,#5c6b73)]">
                       Status
@@ -190,8 +171,6 @@ export function StoryList({
           <thead className="border-b border-[var(--cermin-border,#d9e2ec)] bg-[var(--bg,#f7f4ef)]">
             <tr>
               <th className="px-4 py-3 font-medium">Judul</th>
-              <th className="px-4 py-3 font-medium">Ringkasan</th>
-              <th className="px-4 py-3 font-medium">Kategori</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Halaman</th>
               <th className="w-[10rem] px-4 py-3 text-right font-medium">
@@ -219,12 +198,6 @@ export function StoryList({
                       {story.createdBy.name}
                     </p>
                   </td>
-                  <td className="max-w-[14rem] px-4 py-3 align-middle text-[var(--cermin-muted,#5c6b73)]">
-                    {descriptionSnippet(story.description)}
-                  </td>
-                  <td className="px-4 py-3 align-middle text-[var(--cermin-muted,#5c6b73)]">
-                    {story.category.name}
-                  </td>
                   <td className="px-4 py-3 align-middle">
                     <span>{STATUS_LABEL[story.status] ?? story.status}</span>
                     {story.status === "ARCHIVED" && story.archivedReason ? (
@@ -241,15 +214,15 @@ export function StoryList({
                   </td>
                   <td className="px-4 py-3 align-middle">
                     <div className="flex items-center justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setDetailId(story.id)}
+                      <Link
+                        href={`/dashboard/cerita/${story.id}/pratinjau`}
+                        prefetch
                         className={iconBtnOutline}
-                        aria-label={`Detail dan pratinjau: ${story.title}`}
-                        title="Detail & pratinjau"
+                        aria-label={`Pratinjau: ${story.title}`}
+                        title="Pratinjau"
                       >
                         <Eye className="size-5" aria-hidden />
-                      </button>
+                      </Link>
                       <Link
                         href={href}
                         prefetch

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ListedSession } from "@/server/actions/sessions";
+import { ResetSessionButton } from "@/components/dashboard/reset-session-button";
 import { formatDateTimeId } from "@/lib/format-date";
 
 type Props = {
@@ -11,7 +12,7 @@ function phaseLabel(phase: ListedSession["phase"]): string {
     case "PRETEST":
       return "Pretest";
     case "DOMAIN":
-      return "Domain";
+      return "Cerita";
     case "QUIZ":
       return "Tes";
     case "POSTTEST":
@@ -62,15 +63,22 @@ export function SessionList({ sessions }: Props) {
                       {session.story?.title ?? phaseLabel(session.phase)}
                     </p>
                   </div>
-                  {done ? (
-                    <span className="shrink-0 rounded-md bg-[color-mix(in_srgb,var(--success,#2f6f4e)_14%,white)] px-2 py-0.5 text-xs font-medium text-[var(--success,#2f6f4e)] ring-1 ring-[var(--success,#2f6f4e)]/25">
-                      Selesai
-                    </span>
-                  ) : (
-                    <span className="shrink-0 rounded-md bg-[var(--accent-soft,#e6f2ee)] px-2 py-0.5 text-xs font-medium text-[var(--focus,#0b6e4f)] ring-1 ring-[var(--cermin-accent,#3d7c6b)]/20">
-                      Berjalan
-                    </span>
-                  )}
+                  <div className="flex shrink-0 items-center gap-2">
+                    {done ? (
+                      <span className="rounded-md bg-[color-mix(in_srgb,var(--success,#2f6f4e)_14%,white)] px-2 py-0.5 text-xs font-medium text-[var(--success,#2f6f4e)] ring-1 ring-[var(--success,#2f6f4e)]/25">
+                        Selesai
+                      </span>
+                    ) : session.phase === "PRETEST" ? (
+                      <span className="rounded-md bg-[#fbf6ea] px-2 py-0.5 text-xs font-medium text-[#6b5420] ring-1 ring-[#c4b48a]">
+                        Pretest
+                      </span>
+                    ) : (
+                      <span className="rounded-md bg-[var(--accent-soft,#e6f2ee)] px-2 py-0.5 text-xs font-medium text-[var(--focus,#0b6e4f)] ring-1 ring-[var(--cermin-accent,#3d7c6b)]/20">
+                        Berjalan
+                      </span>
+                    )}
+                    <ResetSessionButton sessionId={session.id} />
+                  </div>
                 </div>
 
                 <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
@@ -118,6 +126,9 @@ export function SessionList({ sessions }: Props) {
               <th className="px-4 py-3 font-medium">Cerita</th>
               <th className="px-4 py-3 font-medium">Pemandu</th>
               <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium">
+                <span className="sr-only">Aksi</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -154,6 +165,14 @@ export function SessionList({ sessions }: Props) {
                       <span className="inline-flex rounded-md bg-[color-mix(in_srgb,var(--success,#2f6f4e)_14%,white)] px-2 py-0.5 text-xs font-medium text-[var(--success,#2f6f4e)] ring-1 ring-[var(--success,#2f6f4e)]/25">
                         Selesai
                       </span>
+                    ) : session.phase === "PRETEST" ? (
+                      <Link
+                        href={`/sesi/jalankan/${session.id}`}
+                        prefetch={false}
+                        className="inline-flex rounded-md bg-[#fbf6ea] px-2 py-0.5 text-xs font-medium text-[#6b5420] ring-1 ring-[#c4b48a] hover:underline"
+                      >
+                        Pretest
+                      </Link>
                     ) : (
                       <Link
                         href={`/sesi/jalankan/${session.id}`}
@@ -163,6 +182,9 @@ export function SessionList({ sessions }: Props) {
                         Berjalan
                       </Link>
                     )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <ResetSessionButton sessionId={session.id} />
                   </td>
                 </tr>
               );

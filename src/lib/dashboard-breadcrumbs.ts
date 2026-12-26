@@ -5,11 +5,10 @@ const SEGMENT_LABEL: Record<string, string> = {
   murid: "Murid",
   cerita: "Cerita",
   sesi: "Sesi",
-  pengguna: "Pengguna",
+  asesmen: "PreTest Posttest",
   bantuan: "Bantuan",
   pengaturan: "Pengaturan",
   baru: "Baru",
-  undang: "Undang",
 };
 
 const UUID_RE =

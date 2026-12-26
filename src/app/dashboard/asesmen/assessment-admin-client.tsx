@@ -11,6 +11,7 @@ import {
   type AssessmentQuestionAdmin,
 } from "@/server/actions/assessments";
 import { ASSESSMENT_MAX_PROMPT_IMAGES } from "@/server/validations/assessment";
+import { compressImage, uploadImageErrorMessage } from "@/lib/image-compress";
 import {
   MCQ_MAX_CHOICES,
   MCQ_MIN_CHOICES,
@@ -94,11 +95,19 @@ function formFromQuestion(q: AssessmentQuestionAdmin): FormState {
 
 export function AssessmentAdminClient({
   questions,
+  storyId,
+  readOnly = false,
 }: {
   questions: AssessmentQuestionAdmin[];
+  /** Tab Evaluasi pada satu cerita. */
+  storyId?: string;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
-  const [bankTab, setBankTab] = useState<AssessmentBank>("STANDARD");
+  const storyMode = Boolean(storyId);
+  const [bankTab, setBankTab] = useState<AssessmentBank>(
+    storyMode ? "QUIZ" : "STANDARD",
+  );
   const [form, setForm] = useState<FormState>(() => blankForm("STANDARD"));
   const [modalOpen, setModalOpen] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
@@ -108,9 +117,10 @@ export function AssessmentAdminClient({
 
   const editing = Boolean(form.id);
   const title = editing ? "Edit soal" : "Buat soal baru";
-  const visibleQuestions = questions.filter((q) => q.bank === bankTab);
-  const bankLabel =
-    bankTab === "STANDARD" ? "Pretest & Posttest" : "Tes setelah domain";
+  const visibleQuestions = storyMode
+    ? questions
+    : questions.filter((q) => q.bank === "STANDARD");
+  const bankLabel = storyMode ? "Evaluasi" : "Pretest & Posttest";
 
   function resetForm() {
     setForm(blankForm(bankTab));
@@ -149,7 +159,8 @@ export function AssessmentAdminClient({
     setError(null);
     startTransition(async () => {
       const payload = {
-        bank: form.bank,
+        bank: storyMode ? ("QUIZ" as const) : form.bank,
+        ...(storyId ? { storyId } : {}),
         prompt: form.prompt,
         correctKey: form.correctKey,
         promptImageKeys: form.promptImageKeys,
@@ -194,9 +205,10 @@ export function AssessmentAdminClient({
     setError(null);
     setUploading("prompt");
     try {
+      const prepared = await compressImage(file);
       const fd = new FormData();
       fd.set("slot", "prompt");
-      fd.set("file", file);
+      fd.set("file", prepared);
       const result = await uploadAssessmentImage(fd);
       if (!result.ok) {
         setError(result.error);
@@ -207,6 +219,8 @@ export function AssessmentAdminClient({
         promptImageKeys: [...f.promptImageKeys, result.data.storageKey],
         promptImageUrls: [...f.promptImageUrls, result.data.url],
       }));
+    } catch (error) {
+      setError(uploadImageErrorMessage(error));
     } finally {
       setUploading(null);
     }
@@ -217,9 +231,10 @@ export function AssessmentAdminClient({
     setError(null);
     setUploading(key);
     try {
+      const prepared = await compressImage(file);
       const fd = new FormData();
       fd.set("slot", key);
-      fd.set("file", file);
+      fd.set("file", prepared);
       const result = await uploadAssessmentImage(fd);
       if (!result.ok) {
         setError(result.error);
@@ -237,6 +252,8 @@ export function AssessmentAdminClient({
             : c,
         ),
       }));
+    } catch (error) {
+      setError(uploadImageErrorMessage(error));
     } finally {
       setUploading(null);
     }
@@ -280,55 +297,29 @@ export function AssessmentAdminClient({
 
   return (
     <div className="mt-6 space-y-4">
-      <div
-        className="flex flex-wrap gap-2"
-        role="tablist"
-        aria-label="Bank soal"
-      >
-        {(
-          [
-            { id: "STANDARD" as const, label: "Pretest & Posttest" },
-            { id: "QUIZ" as const, label: "Tes setelah domain" },
-          ] as const
-        ).map((tab) => {
-          const active = bankTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setBankTab(tab.id)}
-              className={`inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] ${
-                active
-                  ? "border-[var(--cermin-accent,#3d7c6b)] bg-[var(--accent-soft,#e6f2ee)] text-[var(--cermin-accent,#3d7c6b)]"
-                  : "border-[var(--cermin-border,#d9e2ec)] bg-white text-[var(--cermin-muted,#5c6b73)] hover:border-[var(--cermin-accent,#3d7c6b)]"
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-[var(--text,#1f2933)]">
-            Daftar soal · {bankLabel}
-          </h2>
-          <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
-            {bankTab === "STANDARD"
-              ? "Dipakai di Pretest dan Posttest sesi."
-              : "Dipakai di fase Tes setelah semua domain selesai. Pilihan A–D, teks dan/atau foto."}
-          </p>
-        </div>
-        <Button
-          type="button"
-          className="min-h-11 w-full sm:w-auto"
-          onClick={openCreate}
-        >
-          Tambah soal
-        </Button>
+        {storyMode ? (
+          <div>
+            <h2 className="text-lg font-semibold text-[var(--text,#1f2933)]">
+              Daftar soal · {bankLabel}
+            </h2>
+            <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
+              Soal A–D setelah anak selesai membaca cerita ini. Teks dan/atau
+              foto pada soal dan tiap jawaban.
+            </p>
+          </div>
+        ) : (
+          <span className="sr-only">Daftar soal PreTest Posttest</span>
+        )}
+        {readOnly ? null : (
+          <Button
+            type="button"
+            className="min-h-11 w-full sm:w-auto"
+            onClick={openCreate}
+          >
+            Tambah soal
+          </Button>
+        )}
       </div>
 
       {visibleQuestions.length === 0 ? (
@@ -381,6 +372,7 @@ export function AssessmentAdminClient({
                       </span>
                     </span>
                   </button>
+                  {readOnly ? null : (
                   <div className="flex flex-wrap gap-2 sm:shrink-0">
                     <Button
                       type="button"
@@ -405,6 +397,7 @@ export function AssessmentAdminClient({
                       </Button>
                     ) : null}
                   </div>
+                  )}
                 </div>
 
                 {open ? (
@@ -475,8 +468,8 @@ export function AssessmentAdminClient({
               {title}
             </DialogTitle>
             <DialogDescription className="text-[var(--cermin-muted,#5c6b73)]">
-              {form.bank === "QUIZ"
-                ? "Soal dipakai di fase Tes setelah domain. Pilihan A–D, teks dan/atau foto."
+              {storyMode
+                ? "Soal Evaluasi cerita ini. Pilihan A–D, teks dan/atau foto."
                 : "Soal dipakai di Pretest dan Posttest."}
             </DialogDescription>
           </DialogHeader>

@@ -17,6 +17,18 @@ if (baseURL) {
 
 export const auth = betterAuth({
   ...(baseURL ? { baseURL } : {}),
+  logger: {
+    log(level, message, ...args) {
+      const blob = [message, ...args]
+        .map((part) =>
+          part instanceof Error ? `${part.name} ${part.message}` : String(part),
+        )
+        .join(" ");
+      if (blob.includes("ETIMEDOUT") || blob.includes("ECONNRESET")) return;
+      const write = level === "error" ? console.error : console.warn;
+      write(`[auth] ${message}`, ...args);
+    },
+  },
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   emailAndPassword: { enabled: true, disableSignUp: true },
   user: {

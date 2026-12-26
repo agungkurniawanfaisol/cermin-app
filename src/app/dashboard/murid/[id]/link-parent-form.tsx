@@ -47,7 +47,7 @@ export function LinkParentForm({
   if (parents.length === 0) {
     return (
       <p className="text-sm text-[var(--cermin-muted,#5c6b73)]">
-        Belum ada orang tua aktif. Undang orang tua di halaman Pengguna.
+        Belum ada orang tua aktif.
       </p>
     );
   }

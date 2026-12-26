@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ChevronDown, ImageIcon, Type } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import {
   createStoryPage,
   deleteStoryPage,
@@ -11,12 +11,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   PageMediaUploader,
@@ -34,13 +28,10 @@ type PageItem = {
 
 type PageDraft = { title: string; bodyText: string };
 
-type PageTab = "teks" | "gambar";
-
 type EditorCache = {
   pages: PageItem[];
   drafts: Record<string, PageDraft>;
   openIds: string[];
-  pageTabs: Record<string, PageTab>;
 };
 
 /**
@@ -48,16 +39,6 @@ type EditorCache = {
  * Cache modul menjaga list + draft antar remount (satu tab browser).
  */
 const editorCache = new Map<string, EditorCache>();
-
-const PAGE_TABS: Array<{
-  value: PageTab;
-  label: string;
-  short: string;
-  icon: typeof Type;
-}> = [
-  { value: "teks", label: "Judul & Deskripsi", short: "Teks", icon: Type },
-  { value: "gambar", label: "Gambar", short: "Gambar", icon: ImageIcon },
-];
 
 function cx(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
@@ -141,7 +122,6 @@ function hydrateFromCache(
       pages: initialPages,
       drafts: draftsFromPages(initialPages),
       openIds: initialPages[0] ? [initialPages[0].id] : [],
-      pageTabs: {},
     };
   }
 
@@ -154,27 +134,14 @@ function hydrateFromCache(
   const pageIds = new Set(pages.map((p) => p.id));
   const openIds = cached.openIds.filter((id) => pageIds.has(id));
   if (openIds.length === 0 && pages[0]) openIds.push(pages[0].id);
-  const pageTabs: Record<string, PageTab> = {};
-  for (const [id, tab] of Object.entries(cached.pageTabs ?? {})) {
-    if (!pageIds.has(id)) continue;
-    pageTabs[id] = normalizePageTab(tab);
-  }
 
-  return { pages, drafts, openIds, pageTabs };
+  return { pages, drafts, openIds };
 }
 
 function pagesSignature(pages: PageItem[]): string {
   return pages
     .map((p) => `${p.id}:${p.media.map((m) => m.id).join(",")}`)
     .join("|");
-}
-
-/** Tab lama (foto/ilustrasi/tambahan/soal) → teks | gambar. */
-function normalizePageTab(value: string): PageTab {
-  if (value === "gambar" || value === "ilustrasi" || value === "tambahan" || value === "foto") {
-    return "gambar";
-  }
-  return "teks";
 }
 
 export function PagesEditor({
@@ -202,7 +169,6 @@ export function PagesEditor({
   const [openIds, setOpenIds] = useState<Set<string>>(
     () => new Set(initialPages[0] ? [initialPages[0].id] : []),
   );
-  const [pageTabs, setPageTabs] = useState<Record<string, PageTab>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const pagesBeforeReorder = useRef<PageItem[] | null>(null);
@@ -219,7 +185,6 @@ export function PagesEditor({
     setPages(boot.pages);
     setDrafts(boot.drafts);
     setOpenIds(new Set(boot.openIds));
-    setPageTabs(boot.pageTabs);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sekali setelah mount
   }, [storyId]);
 
@@ -229,9 +194,8 @@ export function PagesEditor({
       pages,
       drafts,
       openIds: [...openIds],
-      pageTabs,
     });
-  }, [storyId, pages, drafts, openIds, pageTabs]);
+  }, [storyId, pages, drafts, openIds]);
 
   useEffect(() => {
     const sig = pagesSignature(initialPages);
@@ -277,14 +241,6 @@ export function PagesEditor({
     );
   }
 
-  function getTab(pageId: string): PageTab {
-    return pageTabs[pageId] ?? "teks";
-  }
-
-  function setTab(pageId: string, tab: PageTab) {
-    setPageTabs((prev) => ({ ...prev, [pageId]: tab }));
-  }
-
   function updateDraft(
     pageId: string,
     patch: Partial<PageDraft>,
@@ -325,7 +281,6 @@ export function PagesEditor({
         ...prev,
         [newId]: prev[newId] ?? { title: "", bodyText: "" },
       }));
-      setPageTabs((prev) => ({ ...prev, [newId]: "teks" }));
       setOpenIds((prev) => {
         const next = new Set(prev);
         next.add(newId);
@@ -388,11 +343,6 @@ export function PagesEditor({
         delete next[pageId];
         return next;
       });
-      setPageTabs((prev) => {
-        const next = { ...prev };
-        delete next[pageId];
-        return next;
-      });
       setOpenIds((prev) => {
         const next = new Set(prev);
         next.delete(pageId);
@@ -434,8 +384,7 @@ export function PagesEditor({
             Halaman cerita
           </h2>
           <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
-            Per halaman: teks, foto murid (kiri), dan ilustrasi. Suara dibaca otomatis dari teks. Soal asesmen di menu Asesmen.
-            Satu tombol Simpan mengunggah media yang sudah dipilih.
+            Tiap halaman: judul, lalu gambar di kiri dan teks di kanan. Satu tombol Simpan.
           </p>
         </div>
         {!readOnly ? (
@@ -471,7 +420,6 @@ export function PagesEditor({
             title: page.title ?? "",
             bodyText: page.bodyText ?? "",
           });
-          const activeTab = getTab(page.id);
           const previewTitle = draft.title.trim();
           const previewBody = draft.bodyText.trim();
           const preview =
@@ -486,7 +434,7 @@ export function PagesEditor({
               key={page.id}
               className="cermin-hover-card overflow-hidden rounded-xl border border-[var(--border,#d9e2ec)] bg-[var(--bg,#f7f4ef)]"
             >
-              <div className="flex flex-wrap items-stretch gap-2 p-2 sm:p-3">
+              <div className="flex flex-col gap-2 p-2 sm:flex-row sm:items-stretch sm:p-3">
                 <button
                   type="button"
                   id={headerId}
@@ -494,7 +442,7 @@ export function PagesEditor({
                   aria-controls={panelId}
                   onClick={() => toggleOpen(page.id)}
                   className={cx(
-                    "cermin-hover-row flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left",
+                    "cermin-hover-row flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left sm:flex-1",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2",
                   )}
                 >
@@ -565,88 +513,23 @@ export function PagesEditor({
                   aria-labelledby={headerId}
                   className="border-t border-[var(--border,#d9e2ec)] bg-white p-3 sm:p-4"
                 >
-                  <Tabs
-                    value={activeTab}
-                    onValueChange={(next) => {
-                      if (next == null) return;
-                      setTab(page.id, normalizePageTab(String(next)));
-                    }}
-                    className="w-full gap-4"
-                  >
-                    <TabsList
-                      variant="line"
-                      aria-label={`Bagian halaman ${index + 1}`}
-                      className="h-auto min-h-11 w-full flex-wrap justify-start gap-0 rounded-none border-b border-[var(--border,#d9e2ec)] bg-transparent p-0"
-                    >
-                      {PAGE_TABS.map((tab) => {
-                        const Icon = tab.icon;
-                        return (
-                          <TabsTrigger
-                            key={tab.value}
-                            value={tab.value}
-                            className="min-h-11 shrink-0 gap-1.5 rounded-none px-2.5 py-2 text-xs sm:px-3 sm:text-sm data-active:text-[var(--focus,#0b6e4f)] after:bg-[var(--cermin-accent,#3d7c6b)] group-data-horizontal/tabs:after:bottom-0"
-                          >
-                            <Icon data-icon="inline-start" aria-hidden />
-                            <span className="sm:hidden">{tab.short}</span>
-                            <span className="hidden sm:inline">{tab.label}</span>
-                          </TabsTrigger>
-                        );
-                      })}
-                    </TabsList>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor={`page-title-${page.id}`}>Judul</Label>
+                    <Input
+                      id={`page-title-${page.id}`}
+                      value={draft.title}
+                      onChange={(e) =>
+                        updateDraft(page.id, { title: e.target.value })
+                      }
+                      disabled={pending || readOnly}
+                      readOnly={readOnly}
+                      placeholder="Judul singkat halaman (opsional)"
+                      maxLength={200}
+                      className="min-h-11"
+                    />
+                  </div>
 
-                    <TabsContent
-                      value="teks"
-                      className="mt-1 flex flex-col gap-4 outline-none"
-                    >
-                      <div className="flex flex-col gap-2">
-                        <Label htmlFor={`page-title-${page.id}`}>Judul</Label>
-                        <Input
-                          id={`page-title-${page.id}`}
-                          value={draft.title}
-                          onChange={(e) =>
-                            updateDraft(page.id, { title: e.target.value })
-                          }
-                          disabled={pending || readOnly}
-                          readOnly={readOnly}
-                          placeholder="Judul singkat halaman (opsional)"
-                          maxLength={200}
-                          className="min-h-11"
-                        />
-                      </div>
-                      <div className="flex flex-col gap-2">
-                        <Label htmlFor={`page-body-${page.id}`}>
-                          Deskripsi
-                        </Label>
-                        <Textarea
-                          id={`page-body-${page.id}`}
-                          rows={5}
-                          value={draft.bodyText}
-                          onChange={(e) =>
-                            updateDraft(page.id, {
-                              bodyText: e.target.value,
-                            })
-                          }
-                          disabled={pending || readOnly}
-                          readOnly={readOnly}
-                          placeholder="Teks cerita yang dibaca bersama anak"
-                        />
-                        <p className="text-xs text-[var(--cermin-muted,#5c6b73)]">
-                          Teks tampil di sisi kanan child mode (gambar di kiri).
-                        </p>
-                      </div>
-                    </TabsContent>
-
-                    {/* Panel kosong agar tab media tetap valid; uploader di luar agar tidak unmount */}
-                    <TabsContent value="gambar" className="sr-only" />
-                  </Tabs>
-
-                  <div
-                    className={cx(
-                      "mt-4",
-                      activeTab === "teks" && "hidden",
-                    )}
-                    aria-hidden={activeTab === "teks"}
-                  >
+                  <div className="mt-4 grid grid-cols-1 items-start gap-4 md:grid-cols-2">
                     <PageMediaUploader
                       ref={(handle) => {
                         mediaRefs.current[page.id] = handle;
@@ -657,6 +540,27 @@ export function PagesEditor({
                       readOnly={readOnly}
                       onMediaChange={(media) => setPageMedia(page.id, media)}
                     />
+                    <div className="flex flex-col gap-2">
+                      <Label htmlFor={`page-body-${page.id}`}>Teks cerita</Label>
+                      <Textarea
+                        id={`page-body-${page.id}`}
+                        rows={8}
+                        value={draft.bodyText}
+                        onChange={(e) =>
+                          updateDraft(page.id, {
+                            bodyText: e.target.value,
+                          })
+                        }
+                        disabled={pending || readOnly}
+                        readOnly={readOnly}
+                        placeholder="Teks yang dibaca bersama anak"
+                        className="min-h-40"
+                      />
+                      <p className="text-xs text-[var(--cermin-muted,#5c6b73)]">
+                        Di layar lebar, gambar di kiri dan teks di kanan. Di
+                        layar sempit, gambar di atas teks.
+                      </p>
+                    </div>
                   </div>
 
                   {!readOnly ? (

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import { Pool } from "pg";
@@ -6,7 +7,44 @@ import { Pool } from "pg";
  * Bump when Prisma schema fields change so dev HMR drops a stale client
  * (otherwise Turbopack keeps an old PrismaClient and throws Unknown field).
  */
-const PRISMA_SCHEMA_REV = "session-phase-quiz-v13";
+const PRISMA_SCHEMA_REV = "story-card-v18";
+const dbRetry = new AsyncLocalStorage<true>();
+
+const READ_OPS = new Set([
+  "findUnique",
+  "findUniqueOrThrow",
+  "findFirst",
+  "findFirstOrThrow",
+  "findMany",
+  "count",
+  "aggregate",
+  "groupBy",
+]);
+
+/** Jaringan Supabase putus-nyambung (WSL). Bukan error skema. */
+export function isTransientDbError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const e = error as { code?: string; message?: string };
+  const code = e.code ?? "";
+  const message = e.message ?? "";
+  const body = (e as { body?: { code?: string; message?: string } }).body;
+  const transient =
+    code === "ETIMEDOUT" ||
+    code === "ECONNRESET" ||
+    code === "ECONNREFUSED" ||
+    code === "P1001" ||
+    code === "P1002" ||
+    code === "P1017" ||
+    body?.code === "FAILED_TO_GET_SESSION" ||
+    message.includes("ETIMEDOUT") ||
+    message.includes("ECONNRESET") ||
+    message.includes("Failed to get session") ||
+    (body?.message?.includes("Failed to get session") ?? false) ||
+    message.includes("Connection terminated unexpectedly");
+  if (transient) return true;
+  const cause = (e as { cause?: unknown }).cause;
+  return cause != null && cause !== error && isTransientDbError(cause);
+}
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -38,24 +76,39 @@ function createPool(): Pool {
 }
 
 function discardPoolAndClient(): void {
-  const oldClient = globalForPrisma.prisma;
-  const oldPool = globalForPrisma.pgPool;
   globalForPrisma.prisma = undefined;
   globalForPrisma.pgPool = undefined;
   globalForPrisma.prismaSchemaRev = undefined;
-  // shortcut: fire-and-forget teardown; next getPrismaClient makes a fresh pool
-  if (oldClient) void oldClient.$disconnect().catch(() => undefined);
-  if (oldPool) void oldPool.end().catch(() => undefined);
 }
 
 function createPrismaClient(): PrismaClient {
   const pool = globalForPrisma.pgPool ?? createPool();
   globalForPrisma.pgPool = pool;
   const adapter = new PrismaPg(pool);
-  return new PrismaClient({
+  const base = new PrismaClient({
     adapter,
-    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
+    log: ["warn"],
   });
+  return base.$extends({
+    query: {
+      $allModels: {
+        async $allOperations({ operation, args, query }) {
+          try {
+            return await query(args);
+          } catch (error) {
+            if (
+              dbRetry.getStore() ||
+              !READ_OPS.has(operation) ||
+              !isTransientDbError(error)
+            ) {
+              throw error;
+            }
+            return dbRetry.run(true, () => query(args));
+          }
+        },
+      },
+    },
+  }) as unknown as PrismaClient;
 }
 
 function getPrismaClient(): PrismaClient {

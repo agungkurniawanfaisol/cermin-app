@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { compressImage, uploadImageErrorMessage } from "@/lib/image-compress";
 import {
   MCQ_MAX_CHOICES,
   MCQ_MIN_CHOICES,
@@ -210,10 +211,11 @@ export function PageMcqEditor({
     setError(null);
     setUploading(slot);
     try {
+      const prepared = await compressImage(file);
       const fd = new FormData();
       fd.set("pageId", pageId);
       fd.set("slot", slot);
-      fd.set("file", file);
+      fd.set("file", prepared);
       const result = await uploadPageMcqImage(fd);
       if (!result.ok) {
         setError(result.error);
@@ -241,6 +243,8 @@ export function PageMcqEditor({
           ),
         };
       });
+    } catch (error) {
+      setError(uploadImageErrorMessage(error));
     } finally {
       setUploading(null);
     }

@@ -11,14 +11,13 @@ describe("navItemsForRole", () => {
     ]);
   });
 
-  it("ADMIN includes Murid Cerita Asesmen Pengguna Pengaturan", () => {
+  it("ADMIN includes Murid Cerita Test Pengaturan", () => {
     const hrefs = navItemsForRole("ADMIN").map((i) => i.href);
     expect(hrefs).toEqual([
       "/dashboard/murid",
       "/dashboard/cerita",
       "/dashboard/sesi",
       "/dashboard/asesmen",
-      "/dashboard/pengguna",
       "/dashboard/bantuan",
       "/dashboard/pengaturan",
     ]);

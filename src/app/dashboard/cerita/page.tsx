@@ -9,10 +9,8 @@ import {
   canEditStoryContent,
   requireSession,
 } from "@/server/policies/access";
-import {
-  listCategoriesForFilter,
-  listStoriesForViewer,
-} from "@/server/actions/stories";
+import { listStoriesForViewer } from "@/server/actions/stories";
+import { DbBlip, loadOrNull } from "@/components/dashboard/db-blip";
 
 function toInput(
   sp: Record<string, string | string[] | undefined>,
@@ -31,15 +29,12 @@ async function CeritaContent({
   const canArchive = user.role === "ADMIN";
   const raw = toInput(await searchParams);
 
-  const [result, categoryOptions] = await Promise.all([
-    listStoriesForViewer(raw),
-    listCategoriesForFilter(),
-  ]);
+  const result = await loadOrNull(() => listStoriesForViewer(raw));
+  if (!result) return <DbBlip />;
 
   const flatParams: Record<string, string | undefined> = {
     q: typeof raw.q === "string" ? raw.q : undefined,
     status: typeof raw.status === "string" ? raw.status : undefined,
-    categoryId: typeof raw.categoryId === "string" ? raw.categoryId : undefined,
     sort: typeof raw.sort === "string" ? raw.sort : undefined,
     order: typeof raw.order === "string" ? raw.order : undefined,
   };
@@ -57,7 +52,7 @@ async function CeritaContent({
           <p className="mt-2 text-sm text-[var(--cermin-muted,#5c6b73)]">
             {user.role === "ORANG_TUA"
               ? "Cerita yang sudah diterbitkan. Buka detail untuk pratinjau singkat."
-              : "Kelola cerita sosial. Buka Detail untuk ringkasan dan pratinjau halaman, atau lanjutkan ke editor."}
+              : "Kelola cerita sosial. Ikon mata membuka pratinjau cerita dan evaluasi."}
           </p>
         </div>
         {canManage ? (
@@ -86,20 +81,10 @@ async function CeritaContent({
                       { value: "REVIEW", label: "Review" },
                       { value: "APPROVED", label: "Disetujui" },
                       { value: "PUBLISHED", label: "Terbit" },
-                      { value: "ARCHIVED", label: "Arsip" },
                     ],
                   },
                 ]
               : []),
-            {
-              name: "categoryId",
-              label: "Kategori",
-              allLabel: "Semua kategori",
-              options: categoryOptions.map((c) => ({
-                value: c.id,
-                label: c.name,
-              })),
-            },
           ]}
           sortOptions={[
             { value: "updatedAt:desc", label: "Terbaru diubah" },

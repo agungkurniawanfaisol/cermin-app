@@ -35,12 +35,9 @@ async function JalankanContent({
   }
 
   // Hanya load bank yang dipakai fase aktif (hindari signed URL QUIZ+POSTTEST di DOMAIN).
-  const [pretestQuestions, quizQuestions, posttestQuestions] = await Promise.all([
+  const [pretestQuestions, posttestQuestions] = await Promise.all([
     hub.phase === "PRETEST"
       ? listAssessmentQuestionsForSession(sessionId, "PRETEST")
-      : Promise.resolve([]),
-    hub.phase === "QUIZ"
-      ? listAssessmentQuestionsForSession(sessionId, "QUIZ")
       : Promise.resolve([]),
     hub.phase === "POSTTEST"
       ? listAssessmentQuestionsForSession(sessionId, "POSTTEST")
@@ -51,7 +48,6 @@ async function JalankanContent({
     <SessionHubShell
       hub={hub}
       pretestQuestions={pretestQuestions}
-      quizQuestions={quizQuestions}
       posttestQuestions={posttestQuestions}
     />
   );

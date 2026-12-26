@@ -20,10 +20,9 @@ describe("createStorySchema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("accepts title + category", () => {
+  it("accepts title without category", () => {
     const result = createStorySchema.safeParse({
       title: "Bergiliran",
-      categoryId: uuid,
     });
     expect(result.success).toBe(true);
   });

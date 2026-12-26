@@ -6,7 +6,9 @@ const writeAudit = vi.fn();
 const revalidatePath = vi.fn();
 const requireRole = vi.fn();
 const storyFindUnique = vi.fn();
-const storyUpdate = vi.fn();
+const storyDelete = vi.fn();
+const sessionUpdateMany = vi.fn();
+const progressDeleteMany = vi.fn();
 
 vi.mock("next/cache", () => ({
   revalidatePath: (...args: unknown[]) => revalidatePath(...args),
@@ -20,7 +22,17 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     story: {
       findUnique: (...args: unknown[]) => storyFindUnique(...args),
-      update: (...args: unknown[]) => storyUpdate(...args),
+      delete: (...args: unknown[]) => storyDelete(...args),
+    },
+    learningSession: {
+      updateMany: (...args: unknown[]) => sessionUpdateMany(...args),
+    },
+    sessionDomainProgress: {
+      deleteMany: (...args: unknown[]) => progressDeleteMany(...args),
+    },
+    $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
+      const { prisma } = await import("@/lib/db");
+      return fn(prisma);
     },
   },
 }));
@@ -48,7 +60,7 @@ describe("archiveStory authz/audit", () => {
     const result = await archiveStory({ storyId: STORY_ID, reason: REASON });
 
     expect(result.ok).toBe(false);
-    expect(storyUpdate).not.toHaveBeenCalled();
+    expect(storyDelete).not.toHaveBeenCalled();
     expect(writeAudit).not.toHaveBeenCalled();
   });
 
@@ -67,11 +79,11 @@ describe("archiveStory authz/audit", () => {
     });
 
     expect(result.ok).toBe(false);
-    expect(storyUpdate).not.toHaveBeenCalled();
+    expect(storyDelete).not.toHaveBeenCalled();
     expect(writeAudit).not.toHaveBeenCalled();
   });
 
-  it("already ARCHIVED → reject, no update, no audit", async () => {
+  it("already ARCHIVED → still deleted, not left in the list", async () => {
     requireRole.mockResolvedValue({
       id: "admin-1",
       email: "admin@cermin.local",
@@ -88,12 +100,12 @@ describe("archiveStory authz/audit", () => {
     const { archiveStory } = await import("@/server/actions/stories");
     const result = await archiveStory({ storyId: STORY_ID, reason: REASON });
 
-    expect(result.ok).toBe(false);
-    expect(storyUpdate).not.toHaveBeenCalled();
-    expect(writeAudit).not.toHaveBeenCalled();
+    expect(result.ok).toBe(true);
+    expect(storyDelete).toHaveBeenCalledWith({ where: { id: STORY_ID } });
+    expect(writeAudit).toHaveBeenCalledTimes(1);
   });
 
-  it("admin success → reason + byId + story.archive audit once", async () => {
+  it("admin success → delete row + story.archive audit once", async () => {
     const adminId = "11111111-1111-4111-8111-111111111111";
     requireRole.mockResolvedValue({
       id: adminId,
@@ -107,35 +119,29 @@ describe("archiveStory authz/audit", () => {
       status: StoryStatus.PUBLISHED,
       title: "Bergiliran di kelas",
     });
-    storyUpdate.mockResolvedValue({
-      id: STORY_ID,
-      status: StoryStatus.ARCHIVED,
-    });
-
     const { archiveStory } = await import("@/server/actions/stories");
     const result = await archiveStory({ storyId: STORY_ID, reason: REASON });
 
     expect(result.ok).toBe(true);
-    expect(storyUpdate).toHaveBeenCalledWith({
-      where: { id: STORY_ID },
-      data: expect.objectContaining({
-        status: StoryStatus.ARCHIVED,
-        archivedReason: REASON,
-        archivedById: adminId,
-        archivedAt: expect.any(Date),
-      }),
-      select: { id: true, status: true },
+    expect(sessionUpdateMany).toHaveBeenCalledWith({
+      where: { storyId: STORY_ID },
+      data: { storyId: null },
     });
+    expect(progressDeleteMany).toHaveBeenCalledWith({
+      where: { storyId: STORY_ID },
+    });
+    expect(storyDelete).toHaveBeenCalledWith({ where: { id: STORY_ID } });
     expect(writeAudit).toHaveBeenCalledTimes(1);
     expect(writeAudit).toHaveBeenCalledWith(
       expect.objectContaining({
+        actorId: adminId,
         action: "story.archive",
         entityType: "Story",
         entityId: STORY_ID,
         metadata: expect.objectContaining({
           from: StoryStatus.PUBLISHED,
-          to: StoryStatus.ARCHIVED,
           reason: REASON,
+          deleted: true,
         }),
       }),
     );

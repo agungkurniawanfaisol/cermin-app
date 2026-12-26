@@ -23,7 +23,7 @@ import type {
 
 const PHASE_LABEL: Record<string, string> = {
   PRETEST: "Pretest",
-  DOMAIN: "Domain",
+  DOMAIN: "Cerita",
   QUIZ: "Kuis",
   POSTTEST: "Posttest",
   NOTES: "Catatan",
@@ -522,7 +522,7 @@ function SessionReportCard({
           <PhaseScoreCard title="Pretest" bucket={session.pretest} />
           <div className="rounded-2xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--bg,#f7f4ef)] p-3 sm:p-4">
             <p className="text-xs font-medium uppercase tracking-wide text-[var(--cermin-muted,#5c6b73)]">
-              Domain
+              Cerita
             </p>
             <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--text,#1f2933)]">
               {domainTotal === 0 ? "—" : `${domainDone}/${domainTotal}`}
@@ -584,7 +584,7 @@ function SessionReportCard({
             total={session.posttest.total}
           />
           <SegmentedBar
-            label="Domain selesai"
+            label="Cerita selesai"
             correct={domainDone}
             total={domainTotal}
           />
@@ -620,11 +620,11 @@ function SessionReportCard({
             id={`domain-${session.id}`}
             className="text-sm font-semibold text-[var(--text,#1f2933)]"
           >
-            Domain cerita ({domainDone}/{domainTotal || 0} selesai)
+            Cerita ({domainDone}/{domainTotal || 0} selesai)
           </h4>
           {session.domains.length === 0 ? (
             <p className="mt-2 rounded-2xl border border-dashed border-[var(--cermin-border,#d9e2ec)] bg-[var(--bg,#f7f4ef)] px-4 py-4 text-sm text-[var(--cermin-muted,#5c6b73)]">
-              Belum ada progres domain di sesi ini.
+              Belum ada progres cerita di sesi ini.
             </p>
           ) : (
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -729,7 +729,7 @@ export function StudentReportPanel({
               {studentLabel}
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[var(--cermin-muted,#5c6b73)] sm:text-base">
-              Pretest → domain → kuis → posttest + saran. Angka menampilkan
+              Pretest → cerita → kuis → posttest + saran. Angka menampilkan
               benar/salah — bukan peringkat kompetitif.
             </p>
           </div>
@@ -774,9 +774,9 @@ export function StudentReportPanel({
         />
         <StatCard
           icon={FileText}
-          label="Catatan & domain"
+          label="Catatan & cerita"
           value={`${totals.observationCount}`}
-          hint={`${totals.domainsCompleted}/${totals.domainsStarted || 0} domain selesai`}
+          hint={`${totals.domainsCompleted}/${totals.domainsStarted || 0} cerita selesai`}
         />
       </div>
 
@@ -849,7 +849,7 @@ export function StudentReportPanel({
               total={totals.posttest.total}
             />
             <SegmentedBar
-              label="Domain selesai"
+              label="Cerita selesai"
               correct={totals.domainsCompleted}
               total={totals.domainsStarted}
             />

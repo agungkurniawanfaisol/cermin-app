@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { connection } from "next/server";
 import { cache } from "react";
 import { auth, type SessionUser } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { isTransientDbError, prisma } from "@/lib/db";
 import { canTransitionStoryStatus } from "@/server/validations/story";
 
 export class AuthzError extends Error {
@@ -34,10 +34,7 @@ export type StoryEditTarget = {
  * Prefer role/status from Better Auth session (incl. cookie cache) to avoid
  * an extra Supabase round-trip (~200ms+).
  */
-export const requireSession = cache(async (): Promise<SessionUser> => {
-  // Next.js Cache Components: auth + any Date.now()/new Date() in session
-  // checks must run after a real request (not during static prerender).
-  await connection();
+async function readSessionUser(): Promise<SessionUser> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) throw new AuthzError("Silakan masuk", 401);
 
@@ -80,6 +77,23 @@ export const requireSession = cache(async (): Promise<SessionUser> => {
     role: user.role,
     status: user.status,
   };
+}
+
+export const requireSession = cache(async (): Promise<SessionUser> => {
+  // Next.js Cache Components: auth + any Date.now()/new Date() in session
+  // checks must run after a real request (not during static prerender).
+  await connection();
+  let last: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await readSessionUser();
+    } catch (error) {
+      last = error;
+      if (attempt === 2 || !isTransientDbError(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+    }
+  }
+  throw last;
 });
 
 export async function requireRole(

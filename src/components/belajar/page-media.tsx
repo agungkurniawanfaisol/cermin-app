@@ -50,6 +50,13 @@ export function PageImage({
 }) {
   const [url, setUrl] = useState<string | null>(image.url ?? null);
   const [error, setError] = useState<string | null>(null);
+  const [shownId, setShownId] = useState(image.id);
+
+  if (shownId !== image.id) {
+    setShownId(image.id);
+    setUrl(image.url ?? null);
+    setError(null);
+  }
 
   useEffect(() => {
     if (image.url) {
@@ -58,6 +65,7 @@ export function PageImage({
       return;
     }
 
+    setUrl(null);
     let cancelled = false;
 
     void (async () => {

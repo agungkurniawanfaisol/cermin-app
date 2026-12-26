@@ -10,7 +10,6 @@ import {
   ClipboardList,
   ListChecks,
   Settings,
-  UserCog,
   Users,
 } from "lucide-react";
 import { cn } from "cn";
@@ -26,7 +25,6 @@ const ICONS: Record<string, LucideIcon> = {
   "/dashboard/cerita": BookOpen,
   "/dashboard/sesi": ClipboardList,
   "/dashboard/asesmen": ListChecks,
-  "/dashboard/pengguna": UserCog,
   "/dashboard/bantuan": CircleHelp,
   "/dashboard/pengaturan": Settings,
 };
