@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { enterSessionFullscreen } from "@/lib/session-fullscreen";
-import { ResetSessionButton } from "@/components/dashboard/reset-session-button";
+import {
+  ResetSessionButton,
+  SessionReviewLink,
+} from "@/components/dashboard/reset-session-button";
 import { startOrResumeStudentSession } from "@/server/actions/sessions";
 import type { StudentForSessionStart } from "@/server/actions/students";
 
@@ -168,17 +171,12 @@ export function SessionStartEntry({
                   </span>
                 </button>
                 {s.latestSessionId ? (
-                  <div className="absolute top-1.5 right-1.5">
+                  <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                    {s.sessionStatus === "done" ? (
+                      <SessionReviewLink sessionId={s.latestSessionId} />
+                    ) : null}
                     <ResetSessionButton sessionId={s.latestSessionId} />
                   </div>
-                ) : null}
-                {s.latestSessionId ? (
-                  <Link
-                    href={`/dashboard/sesi/ulasan/${s.latestSessionId}`}
-                    className="inline-flex min-h-11 items-center justify-center border-t border-[var(--cermin-border,#d9e2ec)] px-3 text-sm font-medium text-[var(--cermin-accent,#3d7c6b)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2"
-                  >
-                    Ulasan
-                  </Link>
                 ) : null}
               </li>
             );

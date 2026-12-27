@@ -1,12 +1,29 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { RotateCcw } from "lucide-react";
+import { ClipboardCheck, RotateCcw } from "lucide-react";
 import {
   resetAllLearningSessions,
   resetLearningSession,
 } from "@/server/actions/sessions";
+
+const iconButtonClass =
+  "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] text-[var(--cermin-accent,#3d7c6b)] hover:bg-[var(--accent-soft,#e6f2ee)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2";
+
+export function SessionReviewLink({ sessionId }: { sessionId: string }) {
+  return (
+    <Link
+      href={`/dashboard/sesi/ulasan/${sessionId}`}
+      aria-label="Ulasan"
+      title="Ulasan"
+      className={iconButtonClass}
+    >
+      <ClipboardCheck className="size-5" aria-hidden />
+    </Link>
+  );
+}
 
 const CONFIRM =
   "Reset sesi ini? Waktu, jawaban, dan catatan hilang. Sesi mulai lagi dari Pretest.";
@@ -37,7 +54,7 @@ export function ResetSessionButton({ sessionId }: { sessionId: string }) {
         title="Reset sesi"
         disabled={pending}
         onClick={onClick}
-        className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] text-[var(--cermin-accent,#3d7c6b)] hover:bg-[var(--accent-soft,#e6f2ee)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+        className={`${iconButtonClass} disabled:cursor-not-allowed disabled:opacity-60`}
       >
         <RotateCcw className="size-5" aria-hidden />
       </button>

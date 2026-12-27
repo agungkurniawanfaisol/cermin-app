@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Check, X } from "lucide-react";
 import { ClientRedirect } from "@/components/ui/client-redirect";
 import { formatDateTimeId } from "@/lib/format-date";
 import type { ReviewBlock, ReviewGap } from "@/lib/session-review";
@@ -15,44 +16,32 @@ function formatDuration(ms: number | null): string {
   return rest === 0 ? `${hours} jam` : `${hours} jam ${rest} mnt`;
 }
 
-function ScoreBar({
-  label,
-  correct,
-  total,
-}: {
-  label: string;
-  correct: number;
-  total: number;
-}) {
-  const percent = total > 0 ? Math.round((correct / total) * 100) : 0;
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-3 text-sm">
-        <span className="font-medium text-[var(--text,#1f2933)]">{label}</span>
-        <span className="text-[var(--cermin-muted,#5c6b73)]">
-          {total > 0 ? `${correct} benar dari ${total}` : "Belum ada jawaban"}
-        </span>
-      </div>
-      <div
-        className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--accent-soft,#e6f2ee)]"
-        role="img"
-        aria-label={
-          total > 0
-            ? `${label}: ${correct} benar dari ${total}`
-            : `${label}: belum ada jawaban`
-        }
-      >
-        <div
-          className="h-full rounded-full bg-[var(--accent,#3d7c6b)]"
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-    </div>
-  );
+function percent(correct: number, total: number): number {
+  return total > 0 ? Math.round((correct / total) * 100) : 0;
 }
 
 function gapAfter(gaps: ReviewGap[], blockId: string): ReviewGap | undefined {
   return gaps.find((gap) => gap.afterBlockId === blockId);
+}
+
+function compareLine(pretest: ReviewBlock, posttest: ReviewBlock): string {
+  if (pretest.total === 0 || posttest.total === 0) {
+    return "Pretest atau posttest belum lengkap.";
+  }
+  const delta = posttest.correct - pretest.correct;
+  if (pretest.total === posttest.total) {
+    if (delta > 0) {
+      return `Posttest bertambah ${delta} jawaban benar dibanding pretest.`;
+    }
+    if (delta < 0) {
+      return `Posttest berkurang ${Math.abs(delta)} jawaban benar dibanding pretest.`;
+    }
+    return "Jumlah benar pretest dan posttest sama.";
+  }
+  const shift = percent(posttest.correct, posttest.total) - percent(pretest.correct, pretest.total);
+  if (shift > 0) return `Persen benar posttest naik ${shift} poin.`;
+  if (shift < 0) return `Persen benar posttest turun ${Math.abs(shift)} poin.`;
+  return "Persen benar pretest dan posttest sama.";
 }
 
 export default async function SessionReviewPage({
@@ -81,132 +70,226 @@ export default async function SessionReviewPage({
     throw error;
   }
 
+  const pretest = review.blocks.find((block) => block.kind === "pretest");
+  const posttest = review.blocks.find((block) => block.kind === "posttest");
+  const stories = review.blocks.filter((block) => block.kind === "story" && block.total > 0);
+  const hardest = [...stories].sort(
+    (a, b) =>
+      a.correct / a.total - b.correct / b.total ||
+      a.title.localeCompare(b.title, "id"),
+  )[0];
+
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-4 sm:px-6 sm:py-8">
-      <Link
-        href="/dashboard/sesi?tab=riwayat"
-        className="inline-flex min-h-11 items-center text-sm text-[var(--cermin-accent,#3d7c6b)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2"
-      >
-        ← Kembali ke sesi
-      </Link>
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold text-[var(--text,#1f2933)] sm:text-3xl">
-          Ulasan {review.student.initials}
-        </h1>
-        <p className="text-sm text-[var(--cermin-muted,#5c6b73)]">
-          {review.student.displayName} · {review.ledByName}
-        </p>
-        <p className="text-sm text-[var(--text,#1f2933)]">
-          {formatDateTimeId(review.startedAt)}
-          {review.endedAt ? ` – ${formatDateTimeId(review.endedAt)}` : ""}
-          {" · "}
-          {formatDuration(review.durationMs)}
-          {review.open ? " · Masih berjalan" : ""}
-        </p>
-      </header>
+    <main className="w-full flex-1 px-4 py-4 sm:px-6 sm:py-8 md:px-8 lg:px-10">
+      <div className="flex w-full flex-col gap-6">
+        <Link
+          href="/dashboard/sesi?tab=riwayat"
+          className="inline-flex min-h-11 w-fit items-center text-sm text-[var(--cermin-accent,#3d7c6b)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2"
+        >
+          Kembali ke sesi
+        </Link>
 
-      <section className="flex flex-col gap-4 rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4">
-        <h2 className="text-base font-semibold text-[var(--text,#1f2933)]">
-          Skor
-        </h2>
-        {review.blocks
-          .filter((block) => block.kind !== "notes")
-          .map((block) => (
-            <ScoreBar
-              key={block.id}
-              label={block.title}
-              correct={block.correct}
-              total={block.total}
-            />
-          ))}
-      </section>
+        <header className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <h1 className="text-balance text-xl font-semibold text-[var(--text,#1f2933)] sm:text-3xl">
+              Ulasan {review.student.initials}
+            </h1>
+            <p className="text-sm font-medium text-[var(--text,#1f2933)]">
+              {review.open ? "Masih berjalan" : "Selesai"}
+              <span className="text-[var(--cermin-muted,#5c6b73)]">
+                {" "}
+                · {formatDuration(review.durationMs)}
+              </span>
+            </p>
+          </div>
+          <p className="max-w-[70ch] text-base leading-relaxed text-[var(--text,#1f2933)]">
+            {review.student.displayName}, dipandu {review.ledByName}.{" "}
+            {pretest && posttest ? compareLine(pretest, posttest) : null}{" "}
+            {hardest
+              ? `Evaluasi terendah: ${hardest.title}, ${hardest.correct} benar dari ${hardest.total}.`
+              : "Belum ada evaluasi cerita."}
+          </p>
+          <p className="text-sm tabular-nums text-[var(--cermin-muted,#5c6b73)]">
+            {formatDateTimeId(review.startedAt)}
+            {review.endedAt ? ` – ${formatDateTimeId(review.endedAt)}` : ""}
+          </p>
+        </header>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold text-[var(--text,#1f2933)]">
-          Waktu
-        </h2>
-        <ol className="flex flex-col gap-3">
-          {review.blocks.map((block) => (
-            <TimelineItem
-              key={block.id}
-              block={block}
-              gap={gapAfter(review.gaps, block.id)}
-            />
-          ))}
-        </ol>
-      </section>
+        {pretest && posttest ? (
+          <section
+            aria-label="Perbandingan pretest dan posttest"
+            className="grid gap-6 rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4 sm:grid-cols-2 sm:p-6"
+          >
+            <ScoreReadout block={pretest} />
+            <ScoreReadout block={posttest} />
+          </section>
+        ) : null}
+
+        <section className="overflow-hidden rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)]">
+          <h2 className="border-b border-[var(--cermin-border,#d9e2ec)] px-4 py-4 text-lg font-semibold text-[var(--text,#1f2933)] sm:px-6">
+            Jalannya sesi
+          </h2>
+          <ol>
+            {review.blocks.map((block, index) => {
+              const previous = review.blocks[index - 1];
+              const showStoryHeading =
+                block.kind === "story" && previous?.kind !== "story";
+              const gap = gapAfter(review.gaps, block.id);
+              return (
+                <li key={block.id}>
+                  {showStoryHeading ? (
+                    <p className="border-b border-[var(--cermin-border,#d9e2ec)] bg-[var(--bg,#f7f4ef)] px-4 py-3 text-sm font-semibold text-[var(--text,#1f2933)] sm:px-6">
+                      Evaluasi tiap cerita
+                    </p>
+                  ) : null}
+                  <BlockRow block={block} />
+                  {gap ? (
+                    <p className="border-b border-[var(--cermin-border,#d9e2ec)] bg-[var(--bg,#f7f4ef)] px-4 py-3 text-sm text-[var(--cermin-muted,#5c6b73)] sm:px-6">
+                      Jeda {formatDuration(gap.durationMs)}, lalu lanjut.
+                    </p>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      </div>
     </main>
   );
 }
 
-function TimelineItem({
-  block,
-  gap,
-}: {
-  block: ReviewBlock;
-  gap?: ReviewGap;
-}) {
+function ScoreReadout({ block }: { block: ReviewBlock }) {
+  const value = percent(block.correct, block.total);
   return (
-    <li className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4">
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-lg font-semibold text-[var(--text,#1f2933)]">
+          {block.title}
+        </h2>
+        <p className="text-sm tabular-nums text-[var(--cermin-muted,#5c6b73)]">
+          {block.total > 0 ? `${value}%` : "—"}
+        </p>
+      </div>
+      <p className="mt-1 text-sm text-[var(--text,#1f2933)]">
+        {block.total > 0
+          ? `${block.correct} benar dari ${block.total}`
+          : "Belum ada jawaban"}
+      </p>
+      <div
+        className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--accent-soft,#e6f2ee)]"
+        role="img"
+        aria-label={
+          block.total > 0
+            ? `${block.title}: ${block.correct} benar dari ${block.total}`
+            : `${block.title}: belum ada jawaban`
+        }
+      >
+        <div
+          className="h-full rounded-full bg-[var(--accent,#3d7c6b)]"
+          style={{ width: `${value}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function BlockRow({ block }: { block: ReviewBlock }) {
+  const when = block.startedAt
+    ? `${formatDateTimeId(block.startedAt)}${
+        block.endedAt && block.startedAt.getTime() !== block.endedAt.getTime()
+          ? ` – ${formatDateTimeId(block.endedAt)}`
+          : ""
+      }`
+    : "Belum mulai";
+  const count =
+    block.kind === "notes"
+      ? block.notes.length > 0
+        ? `${block.notes.length} catatan`
+        : "Belum ada catatan"
+      : block.total > 0
+        ? `${block.correct} benar dari ${block.total}`
+        : "Belum ada jawaban";
+
+  return (
+    <article className="border-b border-[var(--cermin-border,#d9e2ec)] px-4 py-4 last:border-b-0 sm:px-6">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
         <h3 className="text-base font-semibold text-[var(--text,#1f2933)]">
-          {block.title}
+          {block.kind === "story" ? block.title : headingFor(block)}
         </h3>
-        <p className="text-sm text-[var(--cermin-muted,#5c6b73)]">
+        <p className="text-sm tabular-nums text-[var(--cermin-muted,#5c6b73)]">
           {formatDuration(block.durationMs)}
         </p>
       </div>
-      <p className="mt-1 text-sm text-[var(--cermin-muted,#5c6b73)]">
-        {block.startedAt ? formatDateTimeId(block.startedAt) : "Belum mulai"}
-        {block.endedAt && block.startedAt?.getTime() !== block.endedAt.getTime()
-          ? ` – ${formatDateTimeId(block.endedAt)}`
-          : ""}
+      <p className="mt-1 text-sm text-[var(--text,#1f2933)]">{count}</p>
+      <p className="mt-1 text-sm tabular-nums text-[var(--cermin-muted,#5c6b73)]">
+        {when}
       </p>
-      {block.kind !== "notes" && block.answers.length > 0 ? (
-        <ul className="mt-3 flex flex-col gap-2">
-          {block.answers.map((answer, index) => (
-            <li
-              key={`${answer.answeredAt.toISOString()}-${index}`}
-              className="text-sm text-[var(--text,#1f2933)]"
-            >
-              <span className="block">{answer.prompt}</span>
-              <span
-                className={
-                  answer.isCorrect
-                    ? "text-[var(--success,#2f6f4e)]"
-                    : "text-[var(--danger,#9b2c2c)]"
-                }
-              >
-                {answer.selectedLabel}
-                {answer.isCorrect ? " · benar" : " · salah"}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {block.kind === "notes" ? (
-        block.notes.length > 0 ? (
-          <ul className="mt-3 flex flex-col gap-2">
-            {block.notes.map((note) => (
-              <li key={note.id} className="text-sm text-[var(--text,#1f2933)]">
-                <span className="block whitespace-pre-wrap">{note.note}</span>
-                <span className="text-[var(--cermin-muted,#5c6b73)]">
-                  {formatDateTimeId(note.recordedAt)} · {note.recordedByName}
+      <AnswerList block={block} />
+    </article>
+  );
+}
+
+function headingFor(block: ReviewBlock): string {
+  if (block.kind === "pretest") return "Pretest";
+  if (block.kind === "posttest") return "Posttest";
+  if (block.kind === "notes") return "Catatan";
+  return block.title;
+}
+
+function AnswerList({ block }: { block: ReviewBlock }) {
+  if (block.kind === "notes") {
+    if (block.notes.length === 0) return null;
+    return (
+      <ul className="mt-3 flex flex-col gap-3">
+        {block.notes.map((note) => (
+          <li key={note.id} className="text-sm leading-relaxed text-[var(--text,#1f2933)]">
+            <p className="whitespace-pre-wrap">{note.note}</p>
+            <p className="mt-1 text-[var(--cermin-muted,#5c6b73)]">
+              {formatDateTimeId(note.recordedAt)} · {note.recordedByName}
+            </p>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (block.answers.length === 0) return null;
+  return (
+    <details className="group mt-3">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-medium text-[var(--cermin-accent,#3d7c6b)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
+        Lihat {block.answers.length} jawaban
+      </summary>
+      <ul className="mt-2 flex flex-col">
+        {block.answers.map((answer, index) => (
+          <li
+            key={`${answer.answeredAt.toISOString()}-${index}`}
+            className="grid gap-1 border-t border-[var(--cermin-border,#d9e2ec)] py-3 sm:grid-cols-[minmax(0,1fr)_16rem] sm:gap-4"
+          >
+            <p className="text-sm leading-relaxed text-[var(--text,#1f2933)]">
+              {answer.prompt}
+            </p>
+            <p className="flex items-start gap-2 text-sm text-[var(--text,#1f2933)]">
+              {answer.isCorrect ? (
+                <Check
+                  className="mt-0.5 size-4 shrink-0 text-[var(--success,#2f6f4e)]"
+                  aria-hidden
+                />
+              ) : (
+                <X
+                  className="mt-0.5 size-4 shrink-0 text-[var(--danger,#9b2c2c)]"
+                  aria-hidden
+                />
+              )}
+              <span>
+                <span className="font-medium">
+                  {answer.isCorrect ? "Benar" : "Salah"}
                 </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-2 text-sm text-[var(--cermin-muted,#5c6b73)]">
-            Belum ada catatan.
-          </p>
-        )
-      ) : null}
-      {gap ? (
-        <p className="mt-3 text-sm text-[var(--cermin-muted,#5c6b73)]">
-          Terhenti, lalu lanjut setelah {formatDuration(gap.durationMs)}.
-        </p>
-      ) : null}
-    </li>
+                {". "}
+                {answer.selectedLabel}
+              </span>
+            </p>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
