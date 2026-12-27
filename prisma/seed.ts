@@ -646,30 +646,6 @@ const STANDARD_ASSESSMENT_SEED: SeedAssessmentQuestion[] = [
   },
 ];
 
-/** Evaluasi tiap cerita (bank QUIZ + storyId) — 2 soal. */
-const QUIZ_ASSESSMENT_SEED: SeedAssessmentQuestion[] = [
-  {
-    prompt: "Temanmu sedang menunggu giliran. Apa yang kamu lakukan?",
-    correctKey: "A",
-    choices: [
-      { key: "A", labelText: "Menunggu sampai giliranmu" },
-      { key: "B", labelText: "Merebut giliran teman" },
-      { key: "C", labelText: "Berteriak minta duluan" },
-      { key: "D", labelText: "Pergi tanpa bilang" },
-    ],
-  },
-  {
-    prompt: "Kamu kalah dalam permainan. Apa yang paling tepat?",
-    correctKey: "B",
-    choices: [
-      { key: "A", labelText: "Marah dan melempar barang" },
-      { key: "B", labelText: "Bilang selamat dan coba lagi nanti" },
-      { key: "C", labelText: "Menangis sampai semua berhenti" },
-      { key: "D", labelText: "Menuduh teman curang" },
-    ],
-  },
-];
-
 async function uploadAssessmentPromptImage(
   bank: "STANDARD" | "QUIZ",
   index: number,
@@ -733,25 +709,10 @@ async function ensureAssessmentBank() {
   console.log(`  + assessment ${bank}:`, want, "soal (Pretest=Posttest + gambar)");
 }
 
-/** Dua soal Evaluasi per cerita. Cerita yang sudah punya ≥2 soal tidak diubah. */
+/** Evaluasi diisi di tab Evaluasi tiap cerita. Seed tidak menyalin soal yang sama ke semua cerita. */
 async function ensureStoryEvaluations() {
-  const stories = await prisma.story.findMany({
-    select: { id: true, title: true },
-    orderBy: { title: "asc" },
-  });
-  let created = 0;
-  for (const story of stories) {
-    const existing = await prisma.assessmentQuestion.count({
-      where: { bank: "QUIZ", storyId: story.id },
-    });
-    if (existing >= QUIZ_ASSESSMENT_SEED.length) continue;
-    const missing = QUIZ_ASSESSMENT_SEED.slice(existing);
-    await createAssessmentSeedQuestions("QUIZ", missing, story.id, existing);
-    created += missing.length;
-    console.log(`  + evaluasi «${story.title}»: ${missing.length} soal`);
-  }
   console.log(
-    `  evaluasi: ${created} soal baru, ${stories.length} cerita (target ${QUIZ_ASSESSMENT_SEED.length}/cerita)`,
+    "  evaluasi: tidak disalin. Isi soal di tab Evaluasi tiap cerita.",
   );
 }
 
@@ -1139,7 +1100,7 @@ async function ensureSession(opts: {
 
 async function main() {
   if (process.argv.includes("--evaluasi-only")) {
-    console.log("CERMIN seed — evaluasi 2 soal per cerita");
+    console.log("CERMIN seed — evaluasi tidak disalin ke cerita");
     await ensureStoryEvaluations();
     return;
   }

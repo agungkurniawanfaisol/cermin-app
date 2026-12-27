@@ -346,16 +346,30 @@ export function SessionReader({
       startTransition(async () => {
         const categoryId =
           session.currentCategoryId ?? session.story.categoryId;
-        await saveSessionCursor({
-          sessionId: session.id,
-          pageIndex: pageIndexRef.current,
-          categoryId,
-          storyId: session.story.id,
-        });
-        const questions = await listStoryEvaluationQuestions(
-          session.id,
-          session.story.id,
-        );
+        try {
+          await saveSessionCursor({
+            sessionId: session.id,
+            pageIndex: pageIndexRef.current,
+            categoryId,
+            storyId: session.story.id,
+          });
+        } catch {
+          // Posisi halaman gagal tersimpan. Evaluasi cerita ini tetap dimuat.
+        }
+        let questions;
+        try {
+          questions = await listStoryEvaluationQuestions(
+            session.id,
+            session.story.id,
+          );
+        } catch (error) {
+          setError(
+            error instanceof Error
+              ? error.message
+              : "Gagal memuat evaluasi",
+          );
+          return;
+        }
         if (questions.length > 0) {
           setStoryEval(questions);
           return;
