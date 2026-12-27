@@ -207,77 +207,92 @@ function ScoreBar({
   );
 }
 
+function RingkasCard({ children }: { children: ReactNode }) {
+  return (
+    <div className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-5 sm:p-6">
+      {children}
+    </div>
+  );
+}
+
 async function RingkasPanel() {
   const summary = await getSessionCohort();
   return (
-    <div className="flex flex-col gap-4">
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className="flex flex-col gap-8">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[
           ["Mulai", summary.started],
           ["Selesai", summary.finished],
           ["Masih berjalan", summary.open],
         ].map(([label, value]) => (
-          <p
-            key={label}
-            className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4"
-          >
+          <p key={label} className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-5 sm:p-6">
             <span className="block text-sm text-[var(--cermin-muted,#5c6b73)]">
               {label}
             </span>
-            <span className="text-2xl font-semibold text-[var(--text,#1f2933)]">
+            <span className="mt-2 block text-2xl font-semibold tabular-nums text-[var(--text,#1f2933)]">
               {value}
             </span>
           </p>
         ))}
       </section>
-      <section className="flex flex-col gap-4 rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4">
-        <h2 className="text-base font-semibold text-[var(--text,#1f2933)]">
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold text-[var(--text,#1f2933)]">
           30 hari terakhir
         </h2>
-        <ScoreBar label="Pretest" {...summary.pretest} />
-        <ScoreBar label="Posttest" {...summary.posttest} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <RingkasCard>
+            <ScoreBar label="Pretest" {...summary.pretest} />
+          </RingkasCard>
+          <RingkasCard>
+            <ScoreBar label="Posttest" {...summary.posttest} />
+          </RingkasCard>
+        </div>
       </section>
-      <section className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4">
-        <h2 className="text-base font-semibold text-[var(--text,#1f2933)]">
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold text-[var(--text,#1f2933)]">
           Peringkat posttest
         </h2>
         {summary.ranking.length === 0 ? (
-          <p className="mt-2 text-sm text-[var(--cermin-muted,#5c6b73)]">
+          <p className="text-sm text-[var(--cermin-muted,#5c6b73)]">
             Belum ada posttest selesai.
           </p>
         ) : (
-          <ol className="mt-3 flex flex-col gap-3">
+          <ol className="flex flex-col gap-4">
             {summary.ranking.map((row, index) => (
               <li key={row.studentId}>
-                <ScoreBar
-                  label={`${index + 1}. ${row.initials}`}
-                  correct={row.correct}
-                  total={row.total}
-                  percent={row.percent}
-                />
+                <RingkasCard>
+                  <ScoreBar
+                    label={`${index + 1}. ${row.initials}`}
+                    correct={row.correct}
+                    total={row.total}
+                    percent={row.percent}
+                  />
+                </RingkasCard>
               </li>
             ))}
           </ol>
         )}
       </section>
-      <section className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4">
-        <h2 className="text-base font-semibold text-[var(--text,#1f2933)]">
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold text-[var(--text,#1f2933)]">
           Evaluasi paling rendah
         </h2>
         {summary.hardestStories.length === 0 ? (
-          <p className="mt-2 text-sm text-[var(--cermin-muted,#5c6b73)]">
+          <p className="text-sm text-[var(--cermin-muted,#5c6b73)]">
             Belum ada evaluasi.
           </p>
         ) : (
-          <ol className="mt-3 flex flex-col gap-3">
+          <ol className="flex flex-col gap-4">
             {summary.hardestStories.map((row) => (
               <li key={row.title}>
-                <ScoreBar
-                  label={row.title}
-                  correct={row.correct}
-                  total={row.total}
-                  percent={row.percent}
-                />
+                <RingkasCard>
+                  <ScoreBar
+                    label={row.title}
+                    correct={row.correct}
+                    total={row.total}
+                    percent={row.percent}
+                  />
+                </RingkasCard>
               </li>
             ))}
           </ol>

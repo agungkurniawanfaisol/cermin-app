@@ -118,36 +118,33 @@ export default async function SessionReviewPage({
         {pretest && posttest ? (
           <section
             aria-label="Perbandingan pretest dan posttest"
-            className="grid gap-6 rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4 sm:grid-cols-2 sm:p-6"
+            className="grid gap-4 sm:grid-cols-2"
           >
             <ScoreReadout block={pretest} />
             <ScoreReadout block={posttest} />
           </section>
         ) : null}
 
-        <section className="overflow-hidden rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)]">
-          <h2 className="border-b border-[var(--cermin-border,#d9e2ec)] px-4 py-4 text-lg font-semibold text-[var(--text,#1f2933)] sm:px-6">
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold text-[var(--text,#1f2933)]">
             Jalannya sesi
           </h2>
-          <ol>
+          <ol className="flex flex-col gap-4">
             {review.blocks.map((block, index) => {
               const previous = review.blocks[index - 1];
               const showStoryHeading =
                 block.kind === "story" && previous?.kind !== "story";
-              const gap = gapAfter(review.gaps, block.id);
               return (
-                <li key={block.id}>
+                <li key={block.id} className="flex flex-col gap-4">
                   {showStoryHeading ? (
-                    <p className="border-b border-[var(--cermin-border,#d9e2ec)] bg-[var(--bg,#f7f4ef)] px-4 py-3 text-sm font-semibold text-[var(--text,#1f2933)] sm:px-6">
+                    <h3 className="pt-2 text-base font-semibold text-[var(--text,#1f2933)]">
                       Evaluasi tiap cerita
-                    </p>
+                    </h3>
                   ) : null}
-                  <BlockRow block={block} />
-                  {gap ? (
-                    <p className="border-b border-[var(--cermin-border,#d9e2ec)] bg-[var(--bg,#f7f4ef)] px-4 py-3 text-sm text-[var(--cermin-muted,#5c6b73)] sm:px-6">
-                      Jeda {formatDuration(gap.durationMs)}, lalu lanjut.
-                    </p>
-                  ) : null}
+                  <BlockRow
+                    block={block}
+                    gap={gapAfter(review.gaps, block.id)}
+                  />
                 </li>
               );
             })}
@@ -161,7 +158,7 @@ export default async function SessionReviewPage({
 function ScoreReadout({ block }: { block: ReviewBlock }) {
   const value = percent(block.correct, block.total);
   return (
-    <div>
+    <div className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-5 sm:p-6">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-lg font-semibold text-[var(--text,#1f2933)]">
           {block.title}
@@ -193,7 +190,13 @@ function ScoreReadout({ block }: { block: ReviewBlock }) {
   );
 }
 
-function BlockRow({ block }: { block: ReviewBlock }) {
+function BlockRow({
+  block,
+  gap,
+}: {
+  block: ReviewBlock;
+  gap?: ReviewGap;
+}) {
   const when = block.startedAt
     ? `${formatDateTimeId(block.startedAt)}${
         block.endedAt && block.startedAt.getTime() !== block.endedAt.getTime()
@@ -211,7 +214,7 @@ function BlockRow({ block }: { block: ReviewBlock }) {
         : "Belum ada jawaban";
 
   return (
-    <article className="border-b border-[var(--cermin-border,#d9e2ec)] px-4 py-4 last:border-b-0 sm:px-6">
+    <article className="flex flex-col gap-3 rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-5 sm:p-6">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
         <h3 className="text-base font-semibold text-[var(--text,#1f2933)]">
           {block.kind === "story" ? block.title : headingFor(block)}
@@ -220,11 +223,16 @@ function BlockRow({ block }: { block: ReviewBlock }) {
           {formatDuration(block.durationMs)}
         </p>
       </div>
-      <p className="mt-1 text-sm text-[var(--text,#1f2933)]">{count}</p>
-      <p className="mt-1 text-sm tabular-nums text-[var(--cermin-muted,#5c6b73)]">
+      <p className="text-sm leading-relaxed text-[var(--text,#1f2933)]">{count}</p>
+      <p className="text-sm tabular-nums leading-relaxed text-[var(--cermin-muted,#5c6b73)]">
         {when}
       </p>
       <AnswerList block={block} />
+      {gap ? (
+        <p className="border-t border-[var(--cermin-border,#d9e2ec)] pt-3 text-sm leading-relaxed text-[var(--cermin-muted,#5c6b73)]">
+          Jeda {formatDuration(gap.durationMs)}, lalu lanjut.
+        </p>
+      ) : null}
     </article>
   );
 }
