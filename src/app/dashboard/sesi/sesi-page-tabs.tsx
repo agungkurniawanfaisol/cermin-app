@@ -9,15 +9,16 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs";
 
-type TabValue = "mulai" | "riwayat";
+type TabValue = "mulai" | "riwayat" | "ringkas";
 
 type Props = {
   initialTab: TabValue;
   mulai: ReactNode;
   riwayat: ReactNode;
+  ringkas: ReactNode;
 };
 
-export function SesiPageTabs({ initialTab, mulai, riwayat }: Props) {
+export function SesiPageTabs({ initialTab, mulai, riwayat, ringkas }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -25,12 +26,12 @@ export function SesiPageTabs({ initialTab, mulai, riwayat }: Props) {
 
   const raw = searchParams.get("tab");
   const current: TabValue =
-    raw === "riwayat" || raw === "mulai" ? raw : initialTab;
+    raw === "riwayat" || raw === "ringkas" || raw === "mulai" ? raw : initialTab;
 
   function onValueChange(next: string | number | null) {
     if (next == null) return;
     const value = String(next) as TabValue;
-    if (value !== "mulai" && value !== "riwayat") return;
+    if (value !== "mulai" && value !== "riwayat" && value !== "ringkas") return;
     if (value === current) return;
     const params = new URLSearchParams(searchParams.toString());
     if (value === "mulai") params.delete("tab");
@@ -75,12 +76,21 @@ export function SesiPageTabs({ initialTab, mulai, riwayat }: Props) {
         >
           Riwayat
         </TabsTrigger>
+        <TabsTrigger
+          value="ringkas"
+          className="h-9 min-h-9 flex-none rounded-none px-2.5 py-1.5 text-sm data-active:text-[var(--focus,#0b6e4f)] after:bg-[var(--cermin-accent,#3d7c6b)] group-data-horizontal/tabs:after:bottom-0"
+        >
+          Ringkas
+        </TabsTrigger>
       </TabsList>
       <TabsContent value="mulai" className="mt-2 outline-none">
         {mulai}
       </TabsContent>
       <TabsContent value="riwayat" className="mt-2 outline-none">
         {riwayat}
+      </TabsContent>
+      <TabsContent value="ringkas" className="mt-2 outline-none">
+        {ringkas}
       </TabsContent>
     </Tabs>
   );

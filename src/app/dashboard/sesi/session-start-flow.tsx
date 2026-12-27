@@ -10,6 +10,11 @@ import {
 } from "@/server/actions/sessions";
 import { enterSessionFullscreen } from "@/lib/session-fullscreen";
 import { Button } from "@/components/ui/button";
+import {
+  loadMediaUrl,
+  peekMediaUrl,
+  rememberMediaUrl,
+} from "@/lib/media-url-client";
 
 /** Kolom dan baris grid wizard berdasarkan viewport. */
 type SessionViewportConfig = {
@@ -185,43 +190,51 @@ function excerpt(text: string, max = 110): string {
 
 function CoverThumb({
   mediaId,
+  signedUrl,
   alt,
   compact = false,
   className,
 }: {
   mediaId: string;
+  signedUrl?: string | null;
   alt: string;
   compact?: boolean;
   className?: string;
 }) {
-  const [url, setUrl] = useState<string | null>(null);
+  const [url, setUrl] = useState<string | null>(
+    () => signedUrl ?? peekMediaUrl(mediaId),
+  );
   const [failed, setFailed] = useState(false);
   const defaultBox = compact
     ? "h-full w-full rounded-none border-0"
     : "aspect-[4/3] w-full rounded-xl border border-[var(--cermin-border,#d9e2ec)]";
   const box = className ?? defaultBox;
   useEffect(() => {
+    if (signedUrl) {
+      rememberMediaUrl(mediaId, signedUrl);
+      setUrl(signedUrl);
+      setFailed(false);
+      return;
+    }
+    const cached = peekMediaUrl(mediaId);
+    if (cached) {
+      setUrl(cached);
+      setFailed(false);
+      return;
+    }
     let cancelled = false;
-    setUrl(null);
     setFailed(false);
-    void (async () => {
-      try {
-        const res = await fetch(`/api/media/${mediaId}`);
-        const body = (await res.json()) as { url?: string };
-        if (cancelled) return;
-        if (!res.ok || !body.url) {
-          setFailed(true);
-          return;
-        }
-        setUrl(body.url);
-      } catch {
+    void loadMediaUrl(mediaId)
+      .then((signed) => {
+        if (!cancelled) setUrl(signed);
+      })
+      .catch(() => {
         if (!cancelled) setFailed(true);
-      }
-    })();
+      });
     return () => {
       cancelled = true;
     };
-  }, [mediaId]);
+  }, [mediaId, signedUrl]);
 
   if (failed) {
     return (
@@ -704,6 +717,7 @@ export function SessionStartFlow({
                       {story.coverMediaId ? (
                         <CoverThumb
                           mediaId={story.coverMediaId}
+                          signedUrl={story.coverUrl}
                           alt={`Cover ${story.title}`}
                           compact
                         />
@@ -800,6 +814,7 @@ export function SessionStartFlow({
                 {selectedStory.coverMediaId ? (
                   <CoverThumb
                     mediaId={selectedStory.coverMediaId}
+                    signedUrl={selectedStory.coverUrl}
                     alt={`Cover ${selectedStory.title}`}
                     className="max-h-full max-w-full object-contain rounded-xl"
                   />

@@ -2,21 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
+import {
+  loadMediaUrl,
+  peekMediaUrl,
+  rememberMediaUrl,
+} from "@/lib/media-url-client";
 
 type MediaRef = {
   id: string;
   altText: string | null;
   url?: string | null;
 };
-
-async function fetchMediaUrl(mediaId: string): Promise<string> {
-  const res = await fetch(`/api/media/${mediaId}`);
-  const body = (await res.json()) as { url?: string; error?: string };
-  if (!res.ok || !body.url) {
-    throw new Error(body.error ?? "Gagal memuat media");
-  }
-  return body.url;
-}
 
 type ImageVariant = "portrait" | "story";
 
@@ -44,22 +40,27 @@ function estimateSpeechSeconds(text: string, rate: number): number {
 export function PageImage({
   image,
   variant = "story",
+  priority = false,
 }: {
   image: MediaRef;
   variant?: ImageVariant;
+  priority?: boolean;
 }) {
-  const [url, setUrl] = useState<string | null>(image.url ?? null);
+  const [url, setUrl] = useState<string | null>(
+    () => image.url ?? peekMediaUrl(image.id),
+  );
   const [error, setError] = useState<string | null>(null);
   const [shownId, setShownId] = useState(image.id);
 
   if (shownId !== image.id) {
     setShownId(image.id);
-    setUrl(image.url ?? null);
+    setUrl(image.url ?? peekMediaUrl(image.id));
     setError(null);
   }
 
   useEffect(() => {
     if (image.url) {
+      rememberMediaUrl(image.id, image.url);
       setUrl(image.url);
       setError(null);
       return;
@@ -70,7 +71,7 @@ export function PageImage({
 
     void (async () => {
       try {
-        const signed = await fetchMediaUrl(image.id);
+        const signed = await loadMediaUrl(image.id);
         if (!cancelled) setUrl(signed);
       } catch (err) {
         if (!cancelled) {
@@ -109,8 +110,9 @@ export function PageImage({
       className={IMAGE_SIZE[variant]}
       loading="eager"
       decoding="async"
+      fetchPriority={priority ? "high" : "auto"}
       onError={() => {
-        void fetchMediaUrl(image.id)
+        void loadMediaUrl(image.id, { fresh: true })
           .then((newUrl) => setUrl(newUrl))
           .catch(() => setError("Gagal memuat gambar"));
       }}
@@ -159,7 +161,7 @@ export function PageAudioButton({ audio }: { audio: MediaRef }) {
     try {
       let signed = url;
       if (!signed) {
-        signed = await fetchMediaUrl(audio.id);
+        signed = await loadMediaUrl(audio.id);
         setUrl(signed);
       }
 
@@ -185,7 +187,7 @@ export function PageAudioButton({ audio }: { audio: MediaRef }) {
     } catch (err) {
       if (url) {
         try {
-          const fresh = await fetchMediaUrl(audio.id);
+          const fresh = await loadMediaUrl(audio.id, { fresh: true });
           setUrl(fresh);
           if (audioRef.current) {
             audioRef.current.src = fresh;

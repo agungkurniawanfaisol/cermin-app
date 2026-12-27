@@ -9,6 +9,7 @@ export type PreviewPageMedia = {
   altText: string | null;
   sortOrder: number;
   studentId: string | null;
+  url?: string | null;
 };
 
 export type PreviewPage = {
@@ -46,7 +47,11 @@ function resolvePageMedia(media: PreviewPageMedia[]) {
     .sort((a, b) => a.sortOrder - b.sortOrder);
 
   return {
-    storyImages: shared.map((m) => ({ id: m.id, altText: m.altText })),
+    storyImages: shared.map((m) => ({
+      id: m.id,
+      altText: m.altText,
+      url: m.url ?? null,
+    })),
     storyAudios: storyAudios.map((m) => ({ id: m.id, altText: m.altText })),
   };
 }
@@ -54,7 +59,6 @@ function resolvePageMedia(media: PreviewPageMedia[]) {
 export function StoryPreviewPanel({ title, pages, evaluations }: Props) {
   const [pageIndex, setPageIndex] = useState(0);
   const [showEval, setShowEval] = useState(false);
-  const [evalIndex, setEvalIndex] = useState(0);
 
   const total = pages.length;
   const progressPct = total > 0 ? ((pageIndex + 1) / total) * 100 : 0;
@@ -73,6 +77,18 @@ export function StoryPreviewPanel({ title, pages, evaluations }: Props) {
       media: resolvePageMedia(page.media),
     };
   }, [pages, pageIndex]);
+
+  const nextImageUrl = useMemo(() => {
+    const page = pages[pageIndex + 1];
+    if (!page) return null;
+    return resolvePageMedia(page.media).storyImages.find((image) => image.url)?.url ?? null;
+  }, [pages, pageIndex]);
+
+  useEffect(() => {
+    if (!nextImageUrl) return;
+    const img = new Image();
+    img.src = nextImageUrl;
+  }, [nextImageUrl]);
 
   const goToPage = useCallback(
     (index: number) => {
@@ -100,108 +116,93 @@ export function StoryPreviewPanel({ title, pages, evaluations }: Props) {
   }
 
   if (showEval) {
-    const question = evaluations[evalIndex] ?? null;
     return (
       <div className="w-full overflow-hidden rounded-xl border-2 border-[var(--belajar-line,#c5d4cc)] bg-[var(--belajar-ground,#eef3f0)]">
         <p className="border-b border-[var(--belajar-line,#c5d4cc)] px-4 py-3 text-sm text-[#5c6b73] sm:px-6">
           Pratinjau evaluasi. Jawaban tidak disimpan.
         </p>
-        {question ? (
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-4 sm:px-6 sm:py-6">
-            <p className="text-center text-sm font-medium text-[#5c6b73]">
-              Evaluasi · soal {evalIndex + 1} dari {evaluations.length}
-            </p>
-            <h2 className="text-center text-2xl font-semibold leading-snug text-[#1f2933] sm:text-3xl">
-              {question.prompt}
-            </h2>
-            {question.promptImageUrls.some(Boolean) ? (
-              <ul className="flex flex-wrap justify-center gap-3">
-                {question.promptImageUrls.map((url) =>
-                  url ? (
-                    <li key={url}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={url}
-                        alt=""
-                        className="max-h-44 w-auto rounded-2xl border border-[var(--belajar-line,#c5d4cc)] object-contain sm:max-h-56"
-                      />
-                    </li>
-                  ) : null,
-                )}
-              </ul>
-            ) : null}
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {question.choices.map((choice) => {
-                const correct = choice.key === question.correctKey;
-                return (
-                  <li
-                    key={choice.key}
-                    className={`flex min-h-16 items-start gap-3 rounded-2xl border px-4 py-4 ${
-                      correct
-                        ? "border-[var(--accent,#3d7c6b)] bg-[var(--accent-soft,#e6f2ee)]"
-                        : "border-[var(--belajar-line,#c5d4cc)] bg-white"
-                    }`}
-                  >
-                    <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft,#e6f2ee)] text-lg font-bold text-[var(--accent,#3d7c6b)]">
-                      {choice.key}
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-2">
-                      {choice.imageUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={choice.imageUrl}
-                          alt=""
-                          className="max-h-36 w-full rounded-xl object-contain"
-                        />
-                      ) : null}
-                      {choice.labelText ? (
-                        <span className="text-lg leading-snug text-[#1f2933]">
-                          {choice.labelText}
+        {evaluations.length > 0 ? (
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-4 sm:px-6 sm:py-6">
+            {evaluations.map((question, questionIndex) => (
+              <section key={question.id} className="flex flex-col gap-5">
+                <p className="text-center text-sm font-medium text-[#5c6b73]">
+                  Evaluasi · soal {questionIndex + 1} dari {evaluations.length}
+                </p>
+                <h2 className="text-center text-2xl font-semibold leading-snug text-[#1f2933] sm:text-3xl">
+                  {question.prompt}
+                </h2>
+                {question.promptImageUrls.some(Boolean) ? (
+                  <ul className="flex flex-wrap justify-center gap-3">
+                    {question.promptImageUrls.map((url) =>
+                      url ? (
+                        <li key={url}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={url}
+                            alt=""
+                            className="max-h-44 w-auto rounded-2xl border border-[var(--belajar-line,#c5d4cc)] object-contain sm:max-h-56"
+                          />
+                        </li>
+                      ) : null,
+                    )}
+                  </ul>
+                ) : null}
+                <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {question.choices.map((choice) => {
+                    const correct = choice.key === question.correctKey;
+                    return (
+                      <li
+                        key={choice.key}
+                        className={`flex min-h-16 items-start gap-3 rounded-2xl border px-4 py-4 ${
+                          correct
+                            ? "border-[var(--accent,#3d7c6b)] bg-[var(--accent-soft,#e6f2ee)]"
+                            : "border-[var(--belajar-line,#c5d4cc)] bg-white"
+                        }`}
+                      >
+                        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft,#e6f2ee)] text-lg font-bold text-[var(--accent,#3d7c6b)]">
+                          {choice.key}
                         </span>
-                      ) : null}
-                      {correct ? (
-                        <span className="text-sm font-medium text-[var(--success,#2f6f4e)]">
-                          Jawaban benar
+                        <span className="flex min-w-0 flex-1 flex-col gap-2">
+                          {choice.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={choice.imageUrl}
+                              alt=""
+                              className="max-h-36 w-full rounded-xl object-contain"
+                            />
+                          ) : null}
+                          {choice.labelText ? (
+                            <span className="text-lg leading-snug text-[#1f2933]">
+                              {choice.labelText}
+                            </span>
+                          ) : null}
+                          {correct ? (
+                            <span className="text-sm font-medium text-[var(--success,#2f6f4e)]">
+                              Jawaban benar
+                            </span>
+                          ) : null}
                         </span>
-                      ) : null}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
           </div>
         ) : (
           <p className="px-4 py-8 text-center text-lg text-[#5c6b73] sm:px-6">
             Cerita ini belum punya evaluasi.
           </p>
         )}
-        <nav className="flex items-center justify-center gap-3 px-4 pb-4 sm:px-6" aria-label="Navigasi evaluasi">
+        <div className="flex justify-center px-4 pb-4 sm:px-6">
           <button
             type="button"
-            onClick={() => {
-              if (evalIndex === 0) {
-                setShowEval(false);
-                return;
-              }
-              setEvalIndex((n) => n - 1);
-            }}
-            aria-label={evalIndex === 0 ? "Kembali ke cerita" : "Soal sebelumnya"}
+            onClick={() => setShowEval(false)}
             className="inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-[var(--belajar-line,#c5d4cc)] bg-white px-4 text-sm font-semibold text-[#1f2933]"
           >
-            {evalIndex === 0 ? "Cerita" : "←"}
+            Cerita
           </button>
-          <button
-            type="button"
-            onClick={() =>
-              setEvalIndex((n) => Math.min(evaluations.length - 1, n + 1))
-            }
-            disabled={!question || evalIndex >= evaluations.length - 1}
-            aria-label="Soal berikutnya"
-            className="inline-flex size-11 items-center justify-center rounded-xl border-2 border-[#3d7c6b] bg-[#3d7c6b] text-white disabled:opacity-40"
-          >
-            →
-          </button>
-        </nav>
+        </div>
       </div>
     );
   }
@@ -257,11 +258,12 @@ export function StoryPreviewPanel({ title, pages, evaluations }: Props) {
           <article className="belajar-book__page" aria-label="Halaman cerita">
             <div className="grid gap-4 px-4 pb-4 sm:px-6 md:grid-cols-2 md:items-stretch md:gap-6">
               <div className="belajar-portrait flex flex-col items-center justify-center gap-2 p-3 sm:p-4">
-                {media.storyImages.map((image) => (
+                {media.storyImages.map((image, imageIndex) => (
                   <PageImage
                     key={`${page.id}-${image.id}`}
                     image={image}
                     variant="story"
+                    priority={imageIndex === 0}
                   />
                 ))}
                 {!hasLeftImage ? (
@@ -309,10 +311,7 @@ export function StoryPreviewPanel({ title, pages, evaluations }: Props) {
             {pageIndex >= total - 1 ? (
               <button
                 type="button"
-                onClick={() => {
-                  setEvalIndex(0);
-                  setShowEval(true);
-                }}
+                onClick={() => setShowEval(true)}
                 aria-label="Lihat evaluasi"
                 className="inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-[#3d7c6b] bg-[#3d7c6b] px-4 text-sm font-semibold text-white"
               >

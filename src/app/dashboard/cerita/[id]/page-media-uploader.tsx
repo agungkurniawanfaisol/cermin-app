@@ -11,6 +11,7 @@ import {
 } from "react";
 import { deleteMedia, uploadMedia } from "@/server/actions/media";
 import { compressImage, uploadImageErrorMessage } from "@/lib/image-compress";
+import { loadMediaUrl, peekMediaUrl } from "@/lib/media-url-client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,16 +53,11 @@ export type PageMediaUploaderHandle = {
   >;
 };
 
-async function fetchSignedMediaUrl(mediaId: string): Promise<string> {
-  const res = await fetch(`/api/media/${mediaId}`, {
-    credentials: "same-origin",
-    cache: "no-store",
-  });
-  const body = (await res.json()) as { url?: string; error?: string };
-  if (!res.ok || !body.url) {
-    throw new Error(body.error ?? "Gagal memuat pratinjau");
-  }
-  return body.url;
+async function fetchSignedMediaUrl(
+  mediaId: string,
+  fresh = false,
+): Promise<string> {
+  return loadMediaUrl(mediaId, { fresh });
 }
 
 function MediaPreview({
@@ -73,7 +69,9 @@ function MediaPreview({
   compact?: boolean;
   localSrc?: string | null;
 }) {
-  const [url, setUrl] = useState<string | null>(localSrc ?? null);
+  const [url, setUrl] = useState<string | null>(
+    () => localSrc ?? (item?.id ? peekMediaUrl(item.id) : null),
+  );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -132,7 +130,7 @@ function MediaPreview({
           setError("Gagal memuat pratinjau");
           return;
         }
-        void fetchSignedMediaUrl(item.id)
+        void fetchSignedMediaUrl(item.id, true)
           .then((fresh) => {
             setUrl(fresh);
             setError(null);

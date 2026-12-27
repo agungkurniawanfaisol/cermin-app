@@ -1,13 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   submitAssessmentAnswer,
   type AssessmentQuestionForSession,
 } from "@/server/actions/assessments";
 import { playUiSound } from "@/lib/ui-sounds";
-import { AssessmentFeedbackOverlay } from "@/components/sesi/assessment-feedback-overlay";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -48,12 +47,9 @@ export function AssessmentPhase({
     return init;
   });
   const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<"correct" | "incorrect" | null>(
-    null,
-  );
-  const pendingAdvanceRef = useRef<number | null>(null);
-  const completeAfterFeedbackRef = useRef(false);
-  const feedbackDoneRef = useRef(false);
+  const [shownCorrect, setShownCorrect] = useState<string | null>(null);
+  const advanceTimerRef = useRef<number | null>(null);
+  const savingRef = useRef(false);
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
   const onCompleteRef = useRef(onComplete);
@@ -75,28 +71,12 @@ export function AssessmentPhase({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount + length only; index reported in setters
   }, [questions.length]);
 
-  const finishFeedback = useCallback(() => {
-    // Click + timeout overlay: sekali saja (hindari double onComplete → skip Posttest).
-    if (feedbackDoneRef.current) return;
-    feedbackDoneRef.current = true;
-    setFeedback(null);
-    const next = pendingAdvanceRef.current;
-    pendingAdvanceRef.current = null;
-    const shouldComplete = completeAfterFeedbackRef.current;
-    completeAfterFeedbackRef.current = false;
-    if (next != null) {
-      feedbackDoneRef.current = false;
-      setIndex(next);
-      const total = questionCountRef.current;
-      if (total > 0) {
-        onProgressRef.current?.({ current: next + 1, total });
+  useEffect(() => {
+    return () => {
+      if (advanceTimerRef.current != null) {
+        window.clearTimeout(advanceTimerRef.current);
       }
-      return;
-    }
-    // Soal terakhir Tes → lanjut Posttest setelah overlay.
-    if (shouldComplete) {
-      onCompleteRef.current();
-    }
+    };
   }, []);
 
   if (questions.length === 0) {
@@ -115,10 +95,10 @@ export function AssessmentPhase({
   const current = questions[index]!;
   const selected = answers[current.id] ?? null;
   const allAnswered = questions.every((q) => Boolean(answers[q.id]));
-  const locked = feedback != null;
+  const locked = shownCorrect != null;
 
   function selectChoice(key: string) {
-    if (locked) return;
+    if (locked || savingRef.current) return;
     const questionId = current.id;
     const fromIndex = index;
     setError(null);
@@ -141,22 +121,42 @@ export function AssessmentPhase({
       return;
     }
 
-    // Tes: tunggu isCorrect → overlay → maju / selesai → Posttest.
+    savingRef.current = true;
     void submitAssessmentAnswer({
       sessionId,
       questionId,
       selectedKey: key as "A" | "B" | "C" | "D" | "E" | "F",
-    }).then((result) => {
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      const isLast = fromIndex >= questions.length - 1;
-      pendingAdvanceRef.current = isLast ? null : fromIndex + 1;
-      completeAfterFeedbackRef.current = isLast;
-      feedbackDoneRef.current = false;
-      setFeedback(result.data.isCorrect ? "correct" : "incorrect");
-    });
+    })
+      .then((result) => {
+        if (!result.ok) {
+          savingRef.current = false;
+          setError(result.error);
+          setAnswers((prev) => {
+            const next = { ...prev };
+            delete next[questionId];
+            return next;
+          });
+          return;
+        }
+        setShownCorrect(result.data.correctKey ?? null);
+        const isLast = fromIndex >= questions.length - 1;
+        const nextIndex = fromIndex + 1;
+        advanceTimerRef.current = window.setTimeout(() => {
+          advanceTimerRef.current = null;
+          savingRef.current = false;
+          setShownCorrect(null);
+          if (isLast) {
+            onCompleteRef.current();
+            return;
+          }
+          setIndex(nextIndex);
+          reportProgress(nextIndex);
+        }, 700);
+      })
+      .catch(() => {
+        savingRef.current = false;
+        setError("Gagal menyimpan jawaban");
+      });
   }
 
   function goQuestion(nextIndex: number) {
@@ -198,6 +198,9 @@ export function AssessmentPhase({
         >
           {current.choices.map((choice) => {
             const isSelected = selected === choice.key;
+            const isAnswer = shownCorrect != null && choice.key === shownCorrect;
+            const isWrongPick =
+              shownCorrect != null && isSelected && choice.key !== shownCorrect;
             return (
               <li key={choice.key}>
                 <button
@@ -207,9 +210,13 @@ export function AssessmentPhase({
                   disabled={locked}
                   onClick={() => selectChoice(choice.key)}
                   className={`flex min-h-[4.5rem] w-full items-start gap-3 rounded-2xl border px-4 py-4 text-left transition-[border-color,background-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2 sm:min-h-[5.25rem] sm:gap-4 sm:rounded-3xl sm:px-5 sm:py-5 md:min-h-[5.75rem] md:px-6 md:py-5 disabled:opacity-70 ${
-                    isSelected
-                      ? "border-[var(--cermin-accent,#3d7c6b)] bg-[var(--accent-soft,#e6f2ee)]"
-                      : "border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] hover:border-[var(--cermin-accent,#3d7c6b)]"
+                    isAnswer
+                      ? "border-[var(--success,#2f6f4e)] bg-[color-mix(in_srgb,var(--success,#2f6f4e)_10%,white)]"
+                      : isWrongPick
+                        ? "border-[var(--danger,#9b2c2c)] bg-[#fdf6f6]"
+                        : isSelected
+                          ? "border-[var(--cermin-accent,#3d7c6b)] bg-[var(--accent-soft,#e6f2ee)]"
+                          : "border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] hover:border-[var(--cermin-accent,#3d7c6b)]"
                   }`}
                 >
                   <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft,#e6f2ee)] text-lg font-bold text-[var(--cermin-accent,#3d7c6b)] sm:size-11 sm:rounded-2xl sm:text-xl md:size-12 md:text-2xl">
@@ -229,6 +236,11 @@ export function AssessmentPhase({
                         {choice.labelText}
                       </span>
                     ) : null}
+                    {isAnswer ? (
+                      <span className="text-sm font-medium text-[var(--success,#2f6f4e)]">
+                        Jawaban benar
+                      </span>
+                    ) : null}
                   </span>
                 </button>
               </li>
@@ -242,6 +254,17 @@ export function AssessmentPhase({
           </p>
         ) : null}
 
+        {kind === "QUIZ" && allAnswered && !shownCorrect ? (
+          <Button
+            type="button"
+            onClick={() => onComplete()}
+            className="min-h-12 w-full text-base sm:w-auto"
+          >
+            {completeLabel}
+          </Button>
+        ) : null}
+
+        {kind === "QUIZ" ? null : (
         <div className="mt-1 flex items-center justify-between gap-3 sm:mt-2 sm:gap-4">
           <Button
             type="button"
@@ -286,14 +309,8 @@ export function AssessmentPhase({
             </Button>
           )}
         </div>
+        )}
       </div>
-
-      {feedback ? (
-        <AssessmentFeedbackOverlay
-          variant={feedback}
-          onDone={finishFeedback}
-        />
-      ) : null}
     </>
   );
 }

@@ -83,6 +83,7 @@ function StoryPageSlide({
             key={`${portrait.id}-${studentId}`}
             image={portrait}
             variant="portrait"
+            priority
           />
         ) : null}
         {page.storyImages.map((image, i) => (
@@ -90,6 +91,7 @@ function StoryPageSlide({
             key={`${page.id}-${image.id}`}
             image={image}
             variant={!portrait && i === 0 ? "portrait" : "story"}
+            priority={!portrait && i === 0}
           />
         ))}
         {!hasLeftImage ? (
@@ -160,6 +162,7 @@ export function SessionReader({
   const pages = session.pages;
   const total = pages.length;
   const currentPage = pages[pageIndex] ?? null;
+  const nextPage = pages[pageIndex + 1] ?? null;
   const bodyClass = TEXT_SIZE_CLASS[session.preference.textSize];
   const showAudio = session.preference.audioEnabled;
   const progressPct = total > 0 ? ((pageIndex + 1) / total) * 100 : 0;
@@ -168,6 +171,16 @@ export function SessionReader({
   useEffect(() => {
     pageIndexRef.current = pageIndex;
   }, [pageIndex]);
+
+  useEffect(() => {
+    const nextUrl =
+      nextPage?.storyImages.find((image) => image.url)?.url ??
+      nextPage?.portraitImage?.url ??
+      null;
+    if (!nextUrl) return;
+    const img = new Image();
+    img.src = nextUrl;
+  }, [nextPage]);
 
   // Sinkron cursor saat ganti domain/cerita (URL belajar sama antar domain).
   useEffect(() => {

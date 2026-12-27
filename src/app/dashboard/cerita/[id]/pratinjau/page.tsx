@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { MediaKind } from "@prisma/client";
 import { listStoryEvaluationPreview } from "@/server/actions/assessments";
 import { getStoryDetail } from "@/server/actions/stories";
 import { ClientRedirect } from "@/components/ui/client-redirect";
 import { AuthzError } from "@/server/policies/access";
+import { prisma } from "@/lib/db";
+import { signMediaUrls } from "@/lib/sign-media-urls";
 import { StoryPreviewPanel } from "../story-preview-panel";
 
 export const instant = false;
@@ -38,6 +41,20 @@ export default async function CeritaPratinjauPage({
     throw error;
   }
 
+  const imageIds = detail.pages.flatMap((page) =>
+    page.media
+      .filter((media) => media.kind === MediaKind.IMAGE && media.studentId == null)
+      .map((media) => media.id),
+  );
+  const imageRows =
+    imageIds.length === 0
+      ? []
+      : await prisma.mediaAsset.findMany({
+          where: { id: { in: imageIds } },
+          select: { id: true, storageKey: true, storageBucket: true },
+        });
+  const imageUrls = await signMediaUrls(imageRows);
+
   const pages = detail.pages.map((p) => ({
     id: p.id,
     sortOrder: p.sortOrder,
@@ -49,6 +66,7 @@ export default async function CeritaPratinjauPage({
       altText: m.altText,
       sortOrder: m.sortOrder,
       studentId: m.studentId,
+      url: imageUrls.get(m.id) ?? null,
     })),
   }));
 

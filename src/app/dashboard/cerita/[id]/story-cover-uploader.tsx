@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { deleteMedia, uploadMedia } from "@/server/actions/media";
 import { compressImage, uploadImageErrorMessage } from "@/lib/image-compress";
+import { loadMediaUrl, peekMediaUrl } from "@/lib/media-url-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,7 +26,9 @@ export function StoryCoverUploader({
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [coverMediaId, setCoverMediaId] = useState(initialCoverId);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(() =>
+    initialCoverId ? peekMediaUrl(initialCoverId) : null,
+  );
   const [altText, setAltText] = useState("Gambar utama cerita");
   const [fileName, setFileName] = useState("");
   const [pendingFile, setPendingFile] = useState<File | null>(null);
@@ -42,18 +45,19 @@ export function StoryCoverUploader({
       setPreviewUrl(null);
       return;
     }
+    const cached = peekMediaUrl(coverMediaId);
+    if (cached) {
+      setPreviewUrl(cached);
+      return;
+    }
     let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch(`/api/media/${coverMediaId}`);
-        const body = (await res.json()) as { url?: string };
-        if (cancelled) return;
-        if (res.ok && body.url) setPreviewUrl(body.url);
-        else setPreviewUrl(null);
-      } catch {
+    void loadMediaUrl(coverMediaId)
+      .then((signed) => {
+        if (!cancelled) setPreviewUrl(signed);
+      })
+      .catch(() => {
         if (!cancelled) setPreviewUrl(null);
-      }
-    })();
+      });
     return () => {
       cancelled = true;
     };

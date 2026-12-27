@@ -77,6 +77,12 @@ export function SessionList({ sessions }: Props) {
                         Berjalan
                       </span>
                     )}
+                    <Link
+                      href={`/dashboard/sesi/ulasan/${session.id}`}
+                      className="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-medium text-[var(--cermin-accent,#3d7c6b)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2"
+                    >
+                      Ulasan
+                    </Link>
                     <ResetSessionButton sessionId={session.id} />
                   </div>
                 </div>
@@ -184,6 +190,12 @@ export function SessionList({ sessions }: Props) {
                     )}
                   </td>
                   <td className="px-4 py-3">
+                    <Link
+                      href={`/dashboard/sesi/ulasan/${session.id}`}
+                      className="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-medium text-[var(--cermin-accent,#3d7c6b)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2"
+                    >
+                      Ulasan
+                    </Link>
                     <ResetSessionButton sessionId={session.id} />
                   </td>
                 </tr>

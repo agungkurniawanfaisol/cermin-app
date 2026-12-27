@@ -9,10 +9,16 @@ const assertCanLeadSession = vi.fn();
 
 const learningSessionFindFirst = vi.fn();
 const learningSessionFindUnique = vi.fn();
+const learningSessionFindMany = vi.fn();
 const learningSessionCreate = vi.fn();
 const learningSessionUpdate = vi.fn();
+const learningSessionUpdateMany = vi.fn();
 const transaction = vi.fn();
 const studentFindUnique = vi.fn();
+const studentFindMany = vi.fn();
+const therapistAssignmentFindMany = vi.fn();
+const parentLinkFindMany = vi.fn();
+const deleteMany = vi.fn();
 const assessmentQuestionCreate = vi.fn();
 const assessmentQuestionAggregate = vi.fn();
 
@@ -28,13 +34,26 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     student: {
       findUnique: (...args: unknown[]) => studentFindUnique(...args),
+      findMany: (...args: unknown[]) => studentFindMany(...args),
     },
+    therapistAssignment: {
+      findMany: (...args: unknown[]) => therapistAssignmentFindMany(...args),
+    },
+    parentLink: {
+      findMany: (...args: unknown[]) => parentLinkFindMany(...args),
+    },
+    sessionDomainProgress: { deleteMany: (...args: unknown[]) => deleteMany(...args) },
+    sessionAssessmentResponse: { deleteMany: (...args: unknown[]) => deleteMany(...args) },
+    sessionMcqResponse: { deleteMany: (...args: unknown[]) => deleteMany(...args) },
+    sessionObservation: { deleteMany: (...args: unknown[]) => deleteMany(...args) },
     $transaction: (...args: unknown[]) => transaction(...args),
     learningSession: {
       findFirst: (...args: unknown[]) => learningSessionFindFirst(...args),
       findUnique: (...args: unknown[]) => learningSessionFindUnique(...args),
+      findMany: (...args: unknown[]) => learningSessionFindMany(...args),
       create: (...args: unknown[]) => learningSessionCreate(...args),
       update: (...args: unknown[]) => learningSessionUpdate(...args),
+      updateMany: (...args: unknown[]) => learningSessionUpdateMany(...args),
     },
     assessmentQuestion: {
       create: (...args: unknown[]) => assessmentQuestionCreate(...args),
@@ -197,5 +216,62 @@ describe("session phase + assessment authz", () => {
     expect(transaction).not.toHaveBeenCalled();
     expect(learningSessionUpdate).not.toHaveBeenCalled();
     expect(writeAudit).not.toHaveBeenCalled();
+  });
+
+  it("reset semua tanpa murid yang boleh dipimpin tidak mengubah data", async () => {
+    requireSession.mockResolvedValue({
+      id: "terapis-1",
+      email: "t@cermin.local",
+      name: "Terapis",
+      role: "TERAPIS",
+      status: "ACTIVE",
+    });
+    therapistAssignmentFindMany.mockResolvedValue([]);
+
+    const { resetAllLearningSessions } = await import(
+      "@/server/actions/sessions"
+    );
+    const result = await resetAllLearningSessions();
+
+    expect(result).toEqual({ ok: true, data: { count: 0, skipped: 0 } });
+    expect(transaction).not.toHaveBeenCalled();
+    expect(writeAudit).not.toHaveBeenCalled();
+  });
+
+  it("reset semua hanya sesi terbaru, dan melewati murid yang punya sesi terbuka lain", async () => {
+    requireSession.mockResolvedValue({
+      id: "admin-1",
+      email: "a@cermin.local",
+      name: "Admin",
+      role: "ADMIN",
+      status: "ACTIVE",
+    });
+    studentFindMany.mockResolvedValue([{ id: STUDENT_ID }, { id: "student-b" }]);
+    learningSessionFindMany.mockResolvedValue([
+      { id: SESSION_ID, studentId: STUDENT_ID, endedAt: null },
+      { id: "latest-b", studentId: "student-b", endedAt: null },
+      { id: "open-other", studentId: "student-b", endedAt: null },
+    ]);
+
+    const { resetAllLearningSessions } = await import(
+      "@/server/actions/sessions"
+    );
+    const result = await resetAllLearningSessions();
+
+    expect(result).toEqual({ ok: true, data: { count: 1, skipped: 1 } });
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(learningSessionUpdateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: [SESSION_ID] } },
+        data: expect.objectContaining({ phase: "PRETEST", endedAt: null }),
+      }),
+    );
+    expect(writeAudit).toHaveBeenCalledTimes(1);
+    expect(writeAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "session.reset",
+        metadata: expect.objectContaining({ scope: "all", count: 1 }),
+      }),
+    );
   });
 });

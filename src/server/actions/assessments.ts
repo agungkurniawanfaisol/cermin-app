@@ -637,7 +637,9 @@ export async function listAssessmentQuestionsForSession(
 
 export async function submitAssessmentAnswer(
   input: SubmitAssessmentAnswerInput,
-): Promise<ActionResult<{ selectedKey: string; isCorrect: boolean }>> {
+): Promise<
+  ActionResult<{ selectedKey: string; isCorrect: boolean; correctKey?: string }>
+> {
   try {
     const parsed = submitAssessmentAnswerSchema.safeParse(input);
     if (!parsed.success) {
@@ -738,7 +740,11 @@ export async function submitAssessmentAnswer(
 
     return {
       ok: true,
-      data: { selectedKey: parsed.data.selectedKey, isCorrect },
+      data: {
+        selectedKey: parsed.data.selectedKey,
+        isCorrect,
+        ...(storyEval ? { correctKey: question.correctKey } : {}),
+      },
     };
   } catch (error) {
     return {

@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { loadMediaUrl, peekMediaUrl } from "@/lib/media-url-client";
 import type { StoryListPreview } from "@/server/actions/stories";
 import { getStoryListPreview } from "@/server/actions/stories";
 
@@ -44,25 +45,24 @@ type Props = {
 };
 
 function CoverImage({ mediaId }: { mediaId: string }) {
-  const [url, setUrl] = useState<string | null>(null);
+  const [url, setUrl] = useState<string | null>(() => peekMediaUrl(mediaId));
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    const cached = peekMediaUrl(mediaId);
+    if (cached) {
+      setUrl(cached);
+      setError(false);
+      return;
+    }
     let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch(`/api/media/${mediaId}`);
-        const body = (await res.json()) as { url?: string };
-        if (cancelled) return;
-        if (!res.ok || !body.url) {
-          setError(true);
-          return;
-        }
-        setUrl(body.url);
-      } catch {
+    void loadMediaUrl(mediaId)
+      .then((signed) => {
+        if (!cancelled) setUrl(signed);
+      })
+      .catch(() => {
         if (!cancelled) setError(true);
-      }
-    })();
+      });
     return () => {
       cancelled = true;
     };

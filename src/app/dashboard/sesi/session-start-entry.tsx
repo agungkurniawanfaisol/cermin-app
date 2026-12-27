@@ -172,6 +172,14 @@ export function SessionStartEntry({
                     <ResetSessionButton sessionId={s.latestSessionId} />
                   </div>
                 ) : null}
+                {s.latestSessionId ? (
+                  <Link
+                    href={`/dashboard/sesi/ulasan/${s.latestSessionId}`}
+                    className="inline-flex min-h-11 items-center justify-center border-t border-[var(--cermin-border,#d9e2ec)] px-3 text-sm font-medium text-[var(--cermin-accent,#3d7c6b)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2"
+                  >
+                    Ulasan
+                  </Link>
+                ) : null}
               </li>
             );
           })}

@@ -1,10 +1,7 @@
 "use server";
 
 import { cache } from "react";
-import {
-  batchGetCachedSignedUrls,
-  batchSetCachedSignedUrls,
-} from "@/lib/signed-url-cache";
+import { signMediaUrls } from "@/lib/sign-media-urls";
 import { cachedQuery } from "@/lib/server-cache";
 import {
   MediaKind,
@@ -26,7 +23,6 @@ import {
   resolveStoryCoverMediaId,
   storyCoverMediaWhere,
 } from "@/lib/story-cover";
-import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import {
   paginationMeta,
   parseListQuery,
@@ -41,6 +37,7 @@ import {
   requireSession,
   type PolicyUser,
 } from "@/server/policies/access";
+import { activeStudentIdsForLeader } from "@/server/policies/leader-students";
 import { ensureSessionStudent } from "@/server/sessions/ensure-session-student";
 import {
   addObservationSchema,
@@ -104,11 +101,18 @@ export type PublishedStoryOption = {
   pageCount: number;
   /** Cover: prefer IMAGE story-level (pageId null); fallback halaman shared. */
   coverMediaId: string | null;
+  /** URL sampul sudah ditandatangani. Null jika tidak ada gambar. */
+  coverUrl: string | null;
 };
 
-/** Deduped per RSC request — tanpa nested pages + tanpa signed URL storage. */
+type PublishedStoryRow = Omit<PublishedStoryOption, "coverUrl"> & {
+  coverStorageKey: string | null;
+  coverBucket: string | null;
+};
+
+/** Deduped per RSC request — tanpa nested pages. URL sampul ditandatangani setelah cache. */
 const fetchPublishedStoriesForSession = async (): Promise<
-  PublishedStoryOption[]
+  PublishedStoryRow[]
 > => {
   const stories = await prisma.story.findMany({
     where: {
@@ -130,7 +134,7 @@ const fetchPublishedStoriesForSession = async (): Promise<
         where: storyCoverMediaWhere,
         orderBy: { sortOrder: "desc" },
         take: 1,
-        select: { id: true },
+        select: { id: true, storageKey: true, storageBucket: true },
       },
     },
   });
@@ -139,13 +143,25 @@ const fetchPublishedStoriesForSession = async (): Promise<
     .filter((s) => !s.media[0]?.id)
     .map((s) => s.id);
 
-  const fallbackCoverByStory = new Map<string, string>();
+  const fallbackCoverByStory = new Map<
+    string,
+    { id: string; storageKey: string; storageBucket: string | null }
+  >();
   if (missingCoverStoryIds.length > 0) {
     // Satu baris first-page shared IMAGE per story (Postgres DISTINCT ON).
     const rows = await prisma.$queryRaw<
-      Array<{ id: string; story_id: string }>
+      Array<{
+        id: string;
+        story_id: string;
+        storage_key: string;
+        storage_bucket: string | null;
+      }>
     >`
-      SELECT DISTINCT ON (p."storyId") m.id, p."storyId" AS story_id
+      SELECT DISTINCT ON (p."storyId")
+        m.id,
+        p."storyId" AS story_id,
+        m."storageKey" AS storage_key,
+        m."storageBucket" AS storage_bucket
       FROM "story_pages" p
       INNER JOIN "media_assets" m ON m."pageId" = p.id
       WHERE p."storyId" IN (${Prisma.join(missingCoverStoryIds)})
@@ -154,7 +170,11 @@ const fetchPublishedStoriesForSession = async (): Promise<
       ORDER BY p."storyId", p."sortOrder" ASC, m."sortOrder" ASC
     `;
     for (const row of rows) {
-      fallbackCoverByStory.set(row.story_id, row.id);
+      fallbackCoverByStory.set(row.story_id, {
+        id: row.id,
+        storageKey: row.storage_key,
+        storageBucket: row.storage_bucket,
+      });
     }
   }
 
@@ -170,24 +190,32 @@ const fetchPublishedStoriesForSession = async (): Promise<
       ? await createMcqImagesSignedUrlMap(categoryKeys, 300)
       : new Map<string, string>();
 
-  return stories.map((story) => ({
-    id: story.id,
-    title: story.title,
-    description: story.description,
-    categoryId: story.categoryId,
-    categoryName: story.category.name,
-    categoryDescription: story.category.description,
-    categoryCoverUrl: story.category.imageKey
-      ? (categoryCoverMap.get(story.category.imageKey) ?? null)
-      : null,
-    pageCount: story._count.pages,
-    coverMediaId: resolveStoryCoverMediaId({
-      storyLevelCoverId: story.media[0]?.id,
-      pages: fallbackCoverByStory.has(story.id)
-        ? [{ media: [{ id: fallbackCoverByStory.get(story.id)! }] }]
-        : [],
-    }),
-  }));
+  return stories.map((story) => {
+    const fallback = fallbackCoverByStory.get(story.id);
+    const storyCover = story.media[0];
+    const coverMediaId = resolveStoryCoverMediaId({
+      storyLevelCoverId: storyCover?.id,
+      pages: fallback ? [{ media: [{ id: fallback.id }] }] : [],
+    });
+    const coverFromStory = storyCover?.id === coverMediaId ? storyCover : null;
+    return {
+      id: story.id,
+      title: story.title,
+      description: story.description,
+      categoryId: story.categoryId,
+      categoryName: story.category.name,
+      categoryDescription: story.category.description,
+      categoryCoverUrl: story.category.imageKey
+        ? (categoryCoverMap.get(story.category.imageKey) ?? null)
+        : null,
+      pageCount: story._count.pages,
+      coverMediaId,
+      coverStorageKey:
+        coverFromStory?.storageKey ?? fallback?.storageKey ?? null,
+      coverBucket:
+        coverFromStory?.storageBucket ?? fallback?.storageBucket ?? null,
+    };
+  });
 };
 
 const getCachedPublishedStories = cachedQuery(
@@ -200,7 +228,34 @@ const getCachedPublishedStories = cachedQuery(
 export const listPublishedStoriesForSession = cache(
   async (): Promise<PublishedStoryOption[]> => {
     await requireSession();
-    return getCachedPublishedStories();
+    const rows = await getCachedPublishedStories();
+    const urls = await signMediaUrls(
+      rows.flatMap((row) =>
+        row.coverMediaId && row.coverStorageKey
+          ? [
+              {
+                id: row.coverMediaId,
+                storageKey: row.coverStorageKey,
+                storageBucket: row.coverBucket,
+              },
+            ]
+          : [],
+      ),
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      description: row.description,
+      categoryId: row.categoryId,
+      categoryName: row.categoryName,
+      categoryDescription: row.categoryDescription,
+      categoryCoverUrl: row.categoryCoverUrl,
+      pageCount: row.pageCount,
+      coverMediaId: row.coverMediaId,
+      coverUrl: row.coverMediaId
+        ? (urls.get(row.coverMediaId) ?? null)
+        : null,
+    }));
   },
 );
 
@@ -513,6 +568,7 @@ export type SessionDomainCard = {
   storyTitle: string;
   /** Cover cerita (gambar utama), sama dengan tab Identitas. */
   coverMediaId: string | null;
+  coverUrl: string | null;
   hasCover: boolean;
   completed: boolean;
   /** Belum selesai dan ada cerita sebelumnya yang belum selesai. */
@@ -551,6 +607,8 @@ type PublishedStoryCard = {
   title: string;
   categoryId: string;
   coverMediaId: string | null;
+  coverStorageKey: string | null;
+  coverBucket: string | null;
 };
 
 /** Cerita terbit di kategori aktif. Urutan: sortOrder kategori, lalu judul. */
@@ -569,7 +627,7 @@ async function listPublishedStoryCards(): Promise<PublishedStoryCard[]> {
         where: storyCoverMediaWhere,
         orderBy: { sortOrder: "asc" },
         take: 1,
-        select: { id: true },
+        select: { id: true, storageKey: true, storageBucket: true },
       },
     },
   });
@@ -578,6 +636,8 @@ async function listPublishedStoryCards(): Promise<PublishedStoryCard[]> {
     title: story.title,
     categoryId: story.categoryId,
     coverMediaId: story.media[0]?.id ?? null,
+    coverStorageKey: story.media[0]?.storageKey ?? null,
+    coverBucket: story.media[0]?.storageBucket ?? null,
   }));
 }
 
@@ -587,6 +647,19 @@ async function loadDomainCards(
   const stories = await listPublishedStoryCards();
   const progressByStory = new Map(
     domainProgress.map((p) => [p.storyId, p]),
+  );
+  const coverUrls = await signMediaUrls(
+    stories.flatMap((story) =>
+      story.coverMediaId && story.coverStorageKey
+        ? [
+            {
+              id: story.coverMediaId,
+              storageKey: story.coverStorageKey,
+              storageBucket: story.coverBucket,
+            },
+          ]
+        : [],
+    ),
   );
 
   const unordered = stories.map((story) => {
@@ -598,6 +671,9 @@ async function loadDomainCards(
       storyId: story.id,
       storyTitle: story.title,
       coverMediaId: story.coverMediaId,
+      coverUrl: story.coverMediaId
+        ? (coverUrls.get(story.coverMediaId) ?? null)
+        : null,
       hasCover: Boolean(story.coverMediaId),
       completed: Boolean(progress?.completedAt),
       lastPageIndex: progress?.lastPageIndex ?? 0,
@@ -1264,6 +1340,97 @@ export async function resetLearningSession(
   }
 }
 
+/** Reset sesi terbaru tiap murid yang user ini boleh pimpin. Tombol per murid tetap terpisah. */
+export async function resetAllLearningSessions(): Promise<
+  ActionResult<{ count: number; skipped: number }>
+> {
+  try {
+    const user = await requireSession();
+    const studentIds = await activeStudentIdsForLeader(user);
+    if (studentIds.length === 0) {
+      return { ok: true, data: { count: 0, skipped: 0 } };
+    }
+
+    const rows = await prisma.learningSession.findMany({
+      where: { studentId: { in: studentIds } },
+      orderBy: { startedAt: "desc" },
+      select: { id: true, studentId: true, endedAt: true },
+    });
+    const byStudent = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const list = byStudent.get(row.studentId) ?? [];
+      list.push(row);
+      byStudent.set(row.studentId, list);
+    }
+
+    const resetIds: string[] = [];
+    let skipped = 0;
+    for (const list of byStudent.values()) {
+      const latest = list[0];
+      if (!latest) continue;
+      const otherOpen = list.some(
+        (row) => row.id !== latest.id && row.endedAt == null,
+      );
+      if (otherOpen) {
+        skipped += 1;
+        continue;
+      }
+      resetIds.push(latest.id);
+    }
+
+    if (resetIds.length === 0) {
+      return { ok: true, data: { count: 0, skipped } };
+    }
+
+    const now = new Date();
+    await prisma.$transaction([
+      prisma.sessionDomainProgress.deleteMany({
+        where: { sessionId: { in: resetIds } },
+      }),
+      prisma.sessionAssessmentResponse.deleteMany({
+        where: { sessionId: { in: resetIds } },
+      }),
+      prisma.sessionMcqResponse.deleteMany({
+        where: { sessionId: { in: resetIds } },
+      }),
+      prisma.sessionObservation.deleteMany({
+        where: { sessionId: { in: resetIds } },
+      }),
+      prisma.learningSession.updateMany({
+        where: { id: { in: resetIds } },
+        data: {
+          phase: SessionPhase.PRETEST,
+          startedAt: now,
+          endedAt: null,
+          storyId: null,
+          currentCategoryId: null,
+          currentPageIndex: 0,
+        },
+      }),
+    ]);
+
+    await writeAudit({
+      actorId: user.id,
+      action: "session.reset",
+      entityType: "LearningSession",
+      entityId: resetIds[0],
+      metadata: { scope: "all", count: resetIds.length, sessionIds: resetIds },
+    });
+
+    revalidatePath("/dashboard/sesi");
+    for (const id of resetIds) {
+      revalidatePath(`/sesi/jalankan/${id}`);
+      revalidatePath(`/belajar/${id}`);
+    }
+    return { ok: true, data: { count: resetIds.length, skipped } };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toActionError(error, "Gagal mereset semua sesi"),
+    };
+  }
+}
+
 export type SessionMediaRef = {
   id: string;
   altText: string | null;
@@ -1419,12 +1586,6 @@ export async function getSessionForReader(
   // First paint: hanya murid sesi. Dropdown load list penuh saat fokus.
   const studentOptions = [session.student];
 
-  const cur = Math.max(0, session.currentPageIndex ?? 0);
-  const signFrom = Math.max(0, cur - 1);
-  const signTo = Math.min(pages.length - 1, cur + 1);
-  const signPageIds = new Set(
-    pages.slice(signFrom, signTo + 1).map((p) => p.id),
-  );
   const allPageIds = pages.map((p) => p.id).filter(Boolean);
 
   const mediaRows: ReaderMediaRow[] =
@@ -1453,77 +1614,22 @@ export async function getSessionForReader(
     mediaByPage.set(m.pageId, list);
   }
 
-  // Pre-sign hanya jendela ±1 — halaman lain tetap punya id media, URL di klien.
-  const mediaToSign = new Map<string, { key: string; bucket: string }>();
-  for (const pageId of signPageIds) {
-    const pageMedia = mediaByPage.get(pageId) ?? [];
-    for (const m of pageMedia) {
-      if (m.kind === MediaKind.IMAGE && m.studentId === studentId) {
-        mediaToSign.set(m.id, {
-          key: m.storageKey,
-          bucket: m.storageBucket || "cermin-media",
-        });
-      }
-    }
-    for (const m of pageMedia) {
-      if (m.studentId == null) {
-        mediaToSign.set(m.id, {
-          key: m.storageKey,
-          bucket: m.storageBucket || "cermin-media",
-        });
-      }
-    }
-  }
-
-  const signedUrlMap = new Map<string, string>();
-  if (mediaToSign.size > 0) {
-    try {
-      const byBucket = new Map<string, Array<{ id: string; key: string }>>();
-      for (const [id, item] of mediaToSign.entries()) {
-        const list = byBucket.get(item.bucket) ?? [];
-        list.push({ id, key: item.key });
-        byBucket.set(item.bucket, list);
-      }
-      await Promise.all(
-        Array.from(byBucket.entries()).map(async ([bucket, items]) => {
-          const keys = items.map((x) => x.key);
-          const byKey = new Map(items.map((x) => [x.key, x.id]));
-          const { hits, misses } = batchGetCachedSignedUrls(bucket, keys);
-
-          for (const [key, url] of hits.entries()) {
-            const id = byKey.get(key);
-            if (id) signedUrlMap.set(id, url);
-          }
-
-          if (misses.length === 0) return;
-
-          const supabase = getSupabaseAdmin();
-          const { data, error } = await supabase.storage
-            .from(bucket)
-            .createSignedUrls(misses, 300);
-          if (!error && data) {
-            const toCache: Array<{ key: string; url: string }> = [];
-            for (let i = 0; i < data.length; i++) {
-              const res = data[i] as {
-                signedUrl?: string;
-                path?: string;
-              } | null;
-              if (!res?.signedUrl) continue;
-              const key = res.path ?? misses[i];
-              const id = byKey.get(key);
-              if (id) signedUrlMap.set(id, res.signedUrl);
-              if (key) toCache.push({ key, url: res.signedUrl });
-            }
-            if (toCache.length > 0) {
-              batchSetCachedSignedUrls(bucket, toCache, 300);
-            }
-          }
-        }),
-      );
-    } catch {
-      // klien fallback /api/media/[id]
-    }
-  }
+  // Semua gambar halaman ini. Foto murid sesi dulu, lalu gambar bersama. Audio tidak ditandatangani.
+  const signableImages = mediaRows.filter(
+    (m) =>
+      m.kind === MediaKind.IMAGE &&
+      (m.studentId == null || m.studentId === studentId),
+  );
+  const signedUrlMap = await signMediaUrls(
+    [
+      ...signableImages.filter((m) => m.studentId === studentId),
+      ...signableImages.filter((m) => m.studentId == null),
+    ].map((m) => ({
+      id: m.id,
+      storageKey: m.storageKey,
+      storageBucket: m.storageBucket,
+    })),
+  );
 
   const toRef = (m: {
     id: string;

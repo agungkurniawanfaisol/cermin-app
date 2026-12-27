@@ -8,6 +8,11 @@ import {
   type SessionDomainCard,
 } from "@/server/actions/sessions";
 import { Button } from "@/components/ui/button";
+import {
+  loadMediaUrl,
+  peekMediaUrl,
+  rememberMediaUrl,
+} from "@/lib/media-url-client";
 
 type Props = {
   sessionId: string;
@@ -18,13 +23,17 @@ type Props = {
 
 function DomainCover({
   coverMediaId,
+  coverUrl,
   hasCover,
 }: {
   coverMediaId: string | null;
+  coverUrl: string | null;
   hasCover: boolean;
 }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(!hasCover);
+  const [url, setUrl] = useState<string | null>(
+    () => coverUrl ?? (coverMediaId ? peekMediaUrl(coverMediaId) : null),
+  );
+  const [failed, setFailed] = useState(!hasCover && !url);
 
   useEffect(() => {
     if (!hasCover || !coverMediaId) {
@@ -32,29 +41,31 @@ function DomainCover({
       setFailed(true);
       return;
     }
+    if (coverUrl) {
+      rememberMediaUrl(coverMediaId, coverUrl);
+      setUrl(coverUrl);
+      setFailed(false);
+      return;
+    }
+    const cached = peekMediaUrl(coverMediaId);
+    if (cached) {
+      setUrl(cached);
+      setFailed(false);
+      return;
+    }
     let cancelled = false;
-    setUrl(null);
     setFailed(false);
-    void (async () => {
-      try {
-        const res = await fetch(`/api/media/${coverMediaId}`, {
-          credentials: "same-origin",
-        });
-        const body = (await res.json()) as { url?: string | null };
-        if (cancelled) return;
-        if (!res.ok || !body.url) {
-          setFailed(true);
-          return;
-        }
-        setUrl(body.url);
-      } catch {
+    void loadMediaUrl(coverMediaId)
+      .then((signed) => {
+        if (!cancelled) setUrl(signed);
+      })
+      .catch(() => {
         if (!cancelled) setFailed(true);
-      }
-    })();
+      });
     return () => {
       cancelled = true;
     };
-  }, [coverMediaId, hasCover]);
+  }, [coverMediaId, coverUrl, hasCover]);
 
   if (!url && !failed) {
     return (
@@ -166,6 +177,7 @@ export function DomainGrid({
                 <div className="relative h-24 w-full shrink-0 overflow-hidden bg-[var(--accent-soft,#e6f2ee)] sm:h-28 md:h-32">
                   <DomainCover
                     coverMediaId={d.coverMediaId}
+                    coverUrl={d.coverUrl}
                     hasCover={d.hasCover}
                   />
                 </div>

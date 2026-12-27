@@ -3,7 +3,10 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RotateCcw } from "lucide-react";
-import { resetLearningSession } from "@/server/actions/sessions";
+import {
+  resetAllLearningSessions,
+  resetLearningSession,
+} from "@/server/actions/sessions";
 
 const CONFIRM =
   "Reset sesi ini? Waktu, jawaban, dan catatan hilang. Sesi mulai lagi dari Pretest.";
@@ -40,6 +43,55 @@ export function ResetSessionButton({ sessionId }: { sessionId: string }) {
       </button>
       {error ? (
         <p className="max-w-40 text-right text-xs text-[var(--danger,#9b2c2c)]" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+const CONFIRM_ALL =
+  "Reset semua sesi? Waktu, jawaban, dan catatan setiap murid hilang. Semua sesi mulai lagi dari Pretest.";
+
+export function ResetAllSessionsButton() {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function onClick() {
+    if (!window.confirm(CONFIRM_ALL)) return;
+    setError(null);
+    startTransition(async () => {
+      const result = await resetAllLearningSessions();
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      if (result.data.count === 0 && result.data.skipped === 0) {
+        setError("Tidak ada sesi untuk direset.");
+        return;
+      }
+      if (result.data.skipped > 0) {
+        setError(
+          `${result.data.skipped} murid masih punya sesi terbuka lain.`,
+        );
+      }
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="flex w-full flex-col gap-1 sm:w-auto sm:items-end">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={onClick}
+        className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg border border-[var(--danger,#9b2c2c)] bg-[var(--surface,#ffffff)] px-4 text-sm font-medium text-[var(--danger,#9b2c2c)] hover:bg-[color-mix(in_srgb,var(--danger,#9b2c2c)_8%,white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+      >
+        {pending ? "Mereset…" : "Reset semua"}
+      </button>
+      {error ? (
+        <p className="text-sm text-[var(--danger,#9b2c2c)]" role="alert">
           {error}
         </p>
       ) : null}

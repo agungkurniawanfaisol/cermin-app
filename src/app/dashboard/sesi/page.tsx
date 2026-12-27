@@ -12,7 +12,9 @@ import {
 import { requireSession } from "@/server/policies/access";
 import { DbBlip, loadOrNull } from "@/components/dashboard/db-blip";
 import { CalmSenseBackdrop } from "@/components/calm/calm-sense-backdrop";
+import { ResetAllSessionsButton } from "@/components/dashboard/reset-session-button";
 import { SessionStartEntry } from "./session-start-entry";
+import { getSessionCohort } from "@/server/queries/session-cohort";
 import { SesiPageTabs } from "./sesi-page-tabs";
 
 function toInput(
@@ -34,9 +36,10 @@ function filterCacheKey(raw: ListQueryInput): string {
 
 function parseTab(
   raw: string | string[] | undefined,
-): "mulai" | "riwayat" {
+): "mulai" | "riwayat" | "ringkas" {
   const value = typeof raw === "string" ? raw : Array.isArray(raw) ? raw[0] : "";
-  return value === "riwayat" ? "riwayat" : "mulai";
+  if (value === "riwayat" || value === "ringkas") return value;
+  return "mulai";
 }
 
 function SesiShell({ children }: { children: ReactNode }) {
@@ -44,9 +47,12 @@ function SesiShell({ children }: { children: ReactNode }) {
     <main className="relative w-full flex-1 overflow-x-hidden">
       <CalmSenseBackdrop variant="dashboard" />
       <div className="relative z-10 px-4 py-4 landscape:py-2.5 sm:px-6 sm:py-8 md:px-8 lg:px-10">
-        <h1 className="text-xl sm:text-3xl landscape:text-xl font-semibold text-[var(--text,#1f2933)]">
-          Sesi belajar
-        </h1>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h1 className="text-xl sm:text-3xl landscape:text-xl font-semibold text-[var(--text,#1f2933)]">
+            Sesi belajar
+          </h1>
+          <ResetAllSessionsButton />
+        </div>
         {children}
       </div>
     </main>
@@ -166,6 +172,121 @@ async function RiwayatPanel({
   );
 }
 
+function ScoreBar({
+  label,
+  correct,
+  total,
+  percent,
+}: {
+  label: string;
+  correct: number;
+  total: number;
+  percent: number;
+}) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="font-medium text-[var(--text,#1f2933)]">{label}</span>
+        <span className="text-[var(--cermin-muted,#5c6b73)]">
+          {total > 0 ? `${correct}/${total} · ${percent}%` : "Belum ada"}
+        </span>
+      </div>
+      <div
+        className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--accent-soft,#e6f2ee)]"
+        role="img"
+        aria-label={
+          total > 0 ? `${label}: ${percent} persen` : `${label}: belum ada`
+        }
+      >
+        <div
+          className="h-full rounded-full bg-[var(--accent,#3d7c6b)]"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+async function RingkasPanel() {
+  const summary = await getSessionCohort();
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {[
+          ["Mulai", summary.started],
+          ["Selesai", summary.finished],
+          ["Masih berjalan", summary.open],
+        ].map(([label, value]) => (
+          <p
+            key={label}
+            className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4"
+          >
+            <span className="block text-sm text-[var(--cermin-muted,#5c6b73)]">
+              {label}
+            </span>
+            <span className="text-2xl font-semibold text-[var(--text,#1f2933)]">
+              {value}
+            </span>
+          </p>
+        ))}
+      </section>
+      <section className="flex flex-col gap-4 rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4">
+        <h2 className="text-base font-semibold text-[var(--text,#1f2933)]">
+          30 hari terakhir
+        </h2>
+        <ScoreBar label="Pretest" {...summary.pretest} />
+        <ScoreBar label="Posttest" {...summary.posttest} />
+      </section>
+      <section className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4">
+        <h2 className="text-base font-semibold text-[var(--text,#1f2933)]">
+          Peringkat posttest
+        </h2>
+        {summary.ranking.length === 0 ? (
+          <p className="mt-2 text-sm text-[var(--cermin-muted,#5c6b73)]">
+            Belum ada posttest selesai.
+          </p>
+        ) : (
+          <ol className="mt-3 flex flex-col gap-3">
+            {summary.ranking.map((row, index) => (
+              <li key={row.studentId}>
+                <ScoreBar
+                  label={`${index + 1}. ${row.initials}`}
+                  correct={row.correct}
+                  total={row.total}
+                  percent={row.percent}
+                />
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+      <section className="rounded-xl border border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] p-4">
+        <h2 className="text-base font-semibold text-[var(--text,#1f2933)]">
+          Evaluasi paling rendah
+        </h2>
+        {summary.hardestStories.length === 0 ? (
+          <p className="mt-2 text-sm text-[var(--cermin-muted,#5c6b73)]">
+            Belum ada evaluasi.
+          </p>
+        ) : (
+          <ol className="mt-3 flex flex-col gap-3">
+            {summary.hardestStories.map((row) => (
+              <li key={row.title}>
+                <ScoreBar
+                  label={row.title}
+                  correct={row.correct}
+                  total={row.total}
+                  percent={row.percent}
+                />
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </div>
+  );
+}
+
 async function SesiContent({
   searchParams,
 }: {
@@ -194,6 +315,7 @@ async function SesiContent({
         ) : null
       }
       riwayat={initialTab === "riwayat" ? <RiwayatPanel raw={raw} /> : null}
+      ringkas={initialTab === "ringkas" ? <RingkasPanel /> : null}
     />
   );
 }
