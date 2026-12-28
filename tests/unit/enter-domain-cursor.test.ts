@@ -103,7 +103,7 @@ describe("enterDomain page cursor", () => {
     expect(storyPageCount).toHaveBeenCalledWith({
       where: { storyId: STORY_2 },
     });
-    expect(revalidatePath).toHaveBeenCalledWith(`/belajar/${SESSION_ID}`);
+    expect(revalidatePath).not.toHaveBeenCalled();
     expect(learningSessionUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({

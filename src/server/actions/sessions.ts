@@ -1092,7 +1092,6 @@ export async function enterDomain(
       });
     }, sessionTx);
 
-    revalidatePath(`/belajar/${session.id}`);
     return { ok: true, data: { storyId: target.storyId, pageIndex } };
   } catch (error) {
     console.error("[enterDomain]", error);
