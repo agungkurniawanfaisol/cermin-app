@@ -283,25 +283,17 @@ export function AssessmentPhase({
             role="status"
             aria-live="assertive"
           >
-            <div className="pointer-events-none absolute inset-0" aria-hidden>
-              {FEEDBACK_MARKS.map((mark) =>
-                quizFeedback === "correct" ? (
+            {quizFeedback === "correct" ? (
+              <div className="pointer-events-none absolute inset-0" aria-hidden>
+                {FEEDBACK_MARKS.map((mark) => (
                   <span
                     key={`${mark.x}-${mark.y}`}
                     className={`asesmen-feedback-star asesmen-feedback-star--still asesmen-feedback-mark asesmen-feedback-mark--${mark.size}`}
                     style={{ left: mark.x, top: mark.y }}
                   />
-                ) : (
-                  <span
-                    key={`${mark.x}-${mark.y}`}
-                    className={`asesmen-feedback-wrong asesmen-feedback-mark asesmen-feedback-mark--${mark.size}`}
-                    style={{ left: mark.x, top: mark.y }}
-                  >
-                    ✕
-                  </span>
-                ),
-              )}
-            </div>
+                ))}
+              </div>
+            ) : null}
             <div
               className={`asesmen-feedback-card--${quizFeedback} relative z-10 flex flex-col items-center gap-3 rounded-3xl bg-[var(--surface,#ffffff)] px-8 py-6 shadow-lg`}
             >
