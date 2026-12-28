@@ -173,7 +173,8 @@ function ScoreReadout({ block }: { block: ReviewBlock }) {
           : "Belum ada jawaban"}
       </p>
       <div
-        className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--accent-soft,#e6f2ee)]"
+        className="mt-3 h-2.5 overflow-hidden rounded-full"
+        style={{ backgroundColor: "var(--border, #d9e2ec)" }}
         role="img"
         aria-label={
           block.total > 0
@@ -182,8 +183,11 @@ function ScoreReadout({ block }: { block: ReviewBlock }) {
         }
       >
         <div
-          className="h-full rounded-full bg-[var(--accent,#3d7c6b)]"
-          style={{ width: `${value}%` }}
+          className="h-full rounded-full"
+          style={{
+            width: block.total > 0 ? `${value}%` : "0%",
+            backgroundColor: "var(--accent, #3d7c6b)",
+          }}
         />
       </div>
     </div>

@@ -132,9 +132,9 @@
     "semantic_hash": ""
   },
   "src/app/api/media/[id]/route.ts": {
-    "mtime": 1792803813.8003302,
-    "seen": 1797212082.1135826,
-    "ast_hash": "200ef3daa19fc39007c03aa6ce85aefe",
+    "mtime": 1798499673.6173294,
+    "seen": 1798499723.7042878,
+    "ast_hash": "5b4b4b48bccda3e0bfbdf1b8a260ac31",
     "semantic_hash": ""
   },
   "src/app/belajar/[sessionId]/loading.tsx": {
@@ -510,15 +510,15 @@
     "semantic_hash": ""
   },
   "src/components/belajar/page-media.tsx": {
-    "mtime": 1798344890.9668624,
-    "seen": 1798345003.9965515,
-    "ast_hash": "8cdb979fb1e38a837f139a9c48a31084",
+    "mtime": 1798499673.9809294,
+    "seen": 1798499723.7170343,
+    "ast_hash": "e2ef07913217517e4d59155d492833e8",
     "semantic_hash": ""
   },
   "src/components/belajar/session-reader.tsx": {
-    "mtime": 1798344894.8750377,
-    "seen": 1798345003.996554,
-    "ast_hash": "36801f18c95d9a977dbdc1382eb286e8",
+    "mtime": 1798499874.191697,
+    "seen": 1798499939.218675,
+    "ast_hash": "b5a83eb2b4c45cae205310d67e7477c1",
     "semantic_hash": ""
   },
   "src/components/brand/brand-mark.tsx": {
@@ -1044,9 +1044,9 @@
     "semantic_hash": ""
   },
   "src/server/actions/sessions.ts": {
-    "mtime": 1798498804.4615138,
-    "seen": 1798498828.0043015,
-    "ast_hash": "5126ea3bf78a5f1162cd6ddb4988a0bc",
+    "mtime": 1798499892.6252177,
+    "seen": 1798499939.2286584,
+    "ast_hash": "87516eb73825c461ac34b1a5ebd2a831",
     "semantic_hash": ""
   },
   "src/server/actions/stories.ts": {
@@ -1242,9 +1242,9 @@
     "semantic_hash": ""
   },
   "tests/integration/query-performance-enhancement.test.ts": {
-    "mtime": 1798498367.5445316,
-    "seen": 1798498399.4999058,
-    "ast_hash": "de91b0a4f896862d6505d531f2adfeb4",
+    "mtime": 1798499674.5389295,
+    "seen": 1798499723.7400544,
+    "ast_hash": "07e7a0f14c59be7a9d3d27f4188b54df",
     "semantic_hash": ""
   },
   "tests/integration/query-performance-optimizations.test.ts": {
@@ -1716,15 +1716,15 @@
     "semantic_hash": ""
   },
   "src/app/sesi/jalankan/[sessionId]/page.tsx": {
-    "mtime": 1798212919.7640374,
-    "seen": 1798212971.1733994,
-    "ast_hash": "0445a3d4ec7eaab6552975b14c2e5b10",
+    "mtime": 1798499904.8584228,
+    "seen": 1798499939.2177532,
+    "ast_hash": "5c2828ac0cca5429c83db63a2d7c4cde",
     "semantic_hash": ""
   },
   "src/components/sesi/assessment-phase.tsx": {
-    "mtime": 1798498526.744891,
-    "seen": 1798498536.1330028,
-    "ast_hash": "a763a6b1d436855a5008e8d5743f5dd5",
+    "mtime": 1798499222.8489625,
+    "seen": 1798499246.969031,
+    "ast_hash": "0a6a7cf3d8230a9b224247b797510e4e",
     "semantic_hash": ""
   },
   "src/components/sesi/domain-grid.tsx": {
@@ -1986,21 +1986,21 @@
     "semantic_hash": ""
   },
   "src/lib/media-url-client.ts": {
-    "mtime": 1798344770.6169777,
-    "seen": 1798345004.0014303,
-    "ast_hash": "0e2071043fcacf57a04f7e5a304629e2",
+    "mtime": 1798499645.0151527,
+    "seen": 1798499723.7296367,
+    "ast_hash": "a60f3171d27750fa3c14ddaa524e75b3",
     "semantic_hash": ""
   },
   "src/lib/sign-media-urls.ts": {
-    "mtime": 1798344768.8242526,
-    "seen": 1798345004.0017562,
-    "ast_hash": "17e4e020f67a29c1e76763b58e713ce3",
+    "mtime": 1798499702.841416,
+    "seen": 1798499723.730701,
+    "ast_hash": "cf94acb9165058dcab22fd3e9adaf1e3",
     "semantic_hash": ""
   },
   "src/app/dashboard/sesi/ulasan/[sessionId]/page.tsx": {
-    "mtime": 1798346466.5778039,
-    "seen": 1798346486.4086983,
-    "ast_hash": "566259c1eea1361932aef6441c7999d0",
+    "mtime": 1798500030.0608206,
+    "seen": 1798500051.8088741,
+    "ast_hash": "0c1f8a3b41fdcf792c49f853fe01d265",
     "semantic_hash": ""
   },
   "src/lib/session-review.ts": {
@@ -2055,6 +2055,12 @@
     "mtime": 1798345471.8710399,
     "seen": 1798345491.6513886,
     "ast_hash": "44abf59bf8c0d9ffe5215226488e8bed",
+    "semantic_hash": ""
+  },
+  "src/lib/story-image.ts": {
+    "mtime": 1798499672.0513294,
+    "seen": 1798499723.730949,
+    "ast_hash": "dbbfaa2f9847c6004632be81b5e9d94c",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {
