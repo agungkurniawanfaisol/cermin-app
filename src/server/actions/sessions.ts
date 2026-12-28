@@ -2,6 +2,7 @@
 
 import { cache } from "react";
 import { signMediaUrls } from "@/lib/sign-media-urls";
+import { STORY_IMAGE_DISPLAY } from "@/lib/story-image";
 import { cachedQuery } from "@/lib/server-cache";
 import {
   MediaKind,
@@ -1163,7 +1164,7 @@ export async function completeDomain(
       });
     }, sessionTx);
 
-    revalidatePath(`/sesi/jalankan/${session.id}`);
+    revalidatePath(`/sesi/jalankan/${session.id}`, "page");
     return { ok: true, data: { storyId: parsed.data.storyId } };
   } catch (error) {
     return {
@@ -1599,9 +1600,7 @@ export async function getSessionForReader(
     Math.min(pages.length - 1, session.currentPageIndex ?? 0),
   );
   const signPageIds = new Set(
-    [currentIndex - 1, currentIndex, currentIndex + 1]
-      .filter((i) => i >= 0 && i < pages.length)
-      .map((i) => pages[i]!.id),
+    pages[currentIndex] ? [pages[currentIndex].id] : [],
   );
 
   const mediaRows: ReaderMediaRow[] =
@@ -1630,7 +1629,7 @@ export async function getSessionForReader(
     mediaByPage.set(m.pageId, list);
   }
 
-  // Tanda tangan hanya halaman sekarang ±1. Halaman lain mengambil URL saat dibuka.
+  // Tanda tangan hanya halaman yang tampil, versi kecil. Halaman lain menyusul.
   const signableImages = mediaRows.filter(
     (m) =>
       m.pageId != null &&
@@ -1647,6 +1646,8 @@ export async function getSessionForReader(
       storageKey: m.storageKey,
       storageBucket: m.storageBucket,
     })),
+    300,
+    STORY_IMAGE_DISPLAY,
   );
 
   const toRef = (m: {

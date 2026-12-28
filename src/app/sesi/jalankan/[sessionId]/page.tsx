@@ -8,10 +8,14 @@ import { AuthzError } from "@/server/policies/access";
 
 async function JalankanContent({
   params,
+  searchParams,
 }: {
   params: Promise<{ sessionId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { sessionId } = await params;
+  const sp = await searchParams;
+  const hubKey = typeof sp.v === "string" ? sp.v : "hub";
 
   let hub;
   try {
@@ -46,6 +50,7 @@ async function JalankanContent({
 
   return (
     <SessionHubShell
+      key={hubKey}
       hub={hub}
       pretestQuestions={pretestQuestions}
       posttestQuestions={posttestQuestions}
@@ -55,14 +60,16 @@ async function JalankanContent({
 
 export default function JalankanSesiPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ sessionId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
     <Suspense
       fallback={<PageLoading message="Memuat sesi…" variant="belajar" />}
     >
-      <JalankanContent params={params} />
+      <JalankanContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

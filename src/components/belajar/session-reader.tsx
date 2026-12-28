@@ -33,6 +33,8 @@ import { EvaluationPanel } from "./evaluation-panel";
 import { ObservationPanel } from "./observation-panel";
 import { playUiSound } from "@/lib/ui-sounds";
 import { ThemeApply } from "@/components/theme/theme-apply";
+import { loadMediaUrl } from "@/lib/media-url-client";
+import { STORY_IMAGE_DISPLAY } from "@/lib/story-image";
 import { PageAudioDock, PageImage } from "./page-media";
 
 const TEXT_SIZE_CLASS: Record<
@@ -168,18 +170,33 @@ export function SessionReader({
   const progressPct = total > 0 ? ((pageIndex + 1) / total) * 100 : 0;
   const hubBackHref = `/sesi/jalankan/${session.id}`;
 
+  function returnToHub() {
+    // URL baru supaya cache klien tidak menampilkan kunci cerita yang lama.
+    router.push(`${hubBackHref}?v=${Date.now()}`);
+  }
+
   useEffect(() => {
     pageIndexRef.current = pageIndex;
   }, [pageIndex]);
 
   useEffect(() => {
-    const nextUrl =
-      nextPage?.storyImages.find((image) => image.url)?.url ??
-      nextPage?.portraitImage?.url ??
-      null;
-    if (!nextUrl) return;
-    const img = new Image();
-    img.src = nextUrl;
+    const ids = [
+      nextPage?.portraitImage?.id,
+      ...(nextPage?.storyImages.map((image) => image.id) ?? []),
+    ].filter((id): id is string => Boolean(id));
+    if (ids.length === 0) return;
+    const timer = window.setTimeout(() => {
+      for (const id of ids) {
+        void loadMediaUrl(id, { width: STORY_IMAGE_DISPLAY.width }).then(
+          (url) => {
+            const img = new Image();
+            img.decoding = "async";
+            img.src = url;
+          },
+        );
+      }
+    }, 800);
+    return () => window.clearTimeout(timer);
   }, [nextPage]);
 
   // Sinkron cursor saat ganti domain/cerita (URL belajar sama antar domain).
@@ -395,7 +412,7 @@ export function SessionReader({
           setError(result.error);
           return;
         }
-        router.push(hubBackHref);
+        returnToHub();
       });
       return;
     }
@@ -421,7 +438,7 @@ export function SessionReader({
         categoryId: session.currentCategoryId ?? session.story.categoryId,
         storyId: session.story.id,
       });
-      router.push(hubBackHref);
+      returnToHub();
     });
   }
 
@@ -463,7 +480,7 @@ export function SessionReader({
       setError(result.error);
       return;
     }
-    router.push(hubBackHref);
+    returnToHub();
   }
 
   const isLastPage = pageIndex >= total - 1;
