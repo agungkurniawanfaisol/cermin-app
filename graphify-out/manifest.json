@@ -1728,9 +1728,9 @@
     "semantic_hash": ""
   },
   "src/components/sesi/domain-grid.tsx": {
-    "mtime": 1798498366.1236758,
-    "seen": 1798498399.4851763,
-    "ast_hash": "e3577ac8dfddc1cb8f9ea7c6caf6469e",
+    "mtime": 1798498632.2973933,
+    "seen": 1798498645.9339442,
+    "ast_hash": "8314755c81e77d7b93d6cc86225932c1",
     "semantic_hash": ""
   },
   "src/components/sesi/session-hub-shell.tsx": {

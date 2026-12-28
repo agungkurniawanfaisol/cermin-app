@@ -193,7 +193,7 @@ export function DomainGrid({
           <Button
             type="button"
             className="min-h-11"
-            disabled={pending}
+            disabled={pendingId !== null}
             onClick={onGoPosttest}
           >
             Lanjut ke Posttest
