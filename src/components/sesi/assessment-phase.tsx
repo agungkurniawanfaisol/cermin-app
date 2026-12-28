@@ -6,7 +6,7 @@ import {
   submitAssessmentAnswer,
   type AssessmentQuestionForSession,
 } from "@/server/actions/assessments";
-import { playUiSound } from "@/lib/ui-sounds";
+import { playUiSound, primeUiAudio } from "@/lib/ui-sounds";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -48,6 +48,9 @@ export function AssessmentPhase({
   });
   const [error, setError] = useState<string | null>(null);
   const [shownCorrect, setShownCorrect] = useState<string | null>(null);
+  const [quizFeedback, setQuizFeedback] = useState<"correct" | "incorrect" | null>(
+    null,
+  );
   const advanceTimerRef = useRef<number | null>(null);
   const savingRef = useRef(false);
   const onProgressRef = useRef(onProgress);
@@ -99,6 +102,7 @@ export function AssessmentPhase({
 
   function selectChoice(key: string) {
     if (locked || savingRef.current) return;
+    primeUiAudio();
     const questionId = current.id;
     const fromIndex = index;
     setError(null);
@@ -138,6 +142,9 @@ export function AssessmentPhase({
           });
           return;
         }
+        const pickedRight = result.data.isCorrect;
+        setQuizFeedback(pickedRight ? "correct" : "incorrect");
+        playUiSound(pickedRight ? "correct" : "incorrect");
         setShownCorrect(result.data.correctKey ?? null);
         const isLast = fromIndex >= questions.length - 1;
         const nextIndex = fromIndex + 1;
@@ -145,13 +152,14 @@ export function AssessmentPhase({
           advanceTimerRef.current = null;
           savingRef.current = false;
           setShownCorrect(null);
+          setQuizFeedback(null);
           if (isLast) {
             onCompleteRef.current();
             return;
           }
           setIndex(nextIndex);
           reportProgress(nextIndex);
-        }, 700);
+        }, 1200);
       })
       .catch(() => {
         savingRef.current = false;
@@ -238,7 +246,12 @@ export function AssessmentPhase({
                     ) : null}
                     {isAnswer ? (
                       <span className="text-sm font-medium text-[var(--success,#2f6f4e)]">
-                        Jawaban benar
+                        Benar
+                      </span>
+                    ) : null}
+                    {isWrongPick ? (
+                      <span className="text-sm font-medium text-[var(--danger,#9b2c2c)]">
+                        Salah
                       </span>
                     ) : null}
                   </span>
@@ -247,6 +260,38 @@ export function AssessmentPhase({
             );
           })}
         </ul>
+
+        {kind === "QUIZ" && quizFeedback ? (
+          <div
+            className={`asesmen-feedback-overlay asesmen-feedback-overlay--${quizFeedback} fixed inset-0 z-50 flex items-center justify-center px-4`}
+            role="status"
+            aria-live="assertive"
+          >
+            <div
+              className={`asesmen-feedback-card--${quizFeedback} flex flex-col items-center gap-3 rounded-3xl bg-[var(--surface,#ffffff)] px-8 py-6 shadow-lg`}
+            >
+              {quizFeedback === "correct" ? (
+                <span
+                  className="asesmen-feedback-star asesmen-feedback-star--still"
+                  aria-hidden
+                />
+              ) : (
+                <span className="asesmen-feedback-wrong" aria-hidden>
+                  ✕
+                </span>
+              )}
+              <p
+                className={`text-2xl font-semibold ${
+                  quizFeedback === "correct"
+                    ? "text-[var(--success,#2f6f4e)]"
+                    : "text-[var(--danger,#9b2c2c)]"
+                }`}
+              >
+                {quizFeedback === "correct" ? "Benar" : "Salah"}
+              </p>
+            </div>
+          </div>
+        ) : null}
 
         {error ? (
           <p className="text-center text-base text-[var(--danger,#9b2c2c)]" role="alert">

@@ -426,9 +426,9 @@
     "semantic_hash": ""
   },
   "src/app/login/page.tsx": {
-    "mtime": 1792198874.6761744,
-    "seen": 1797212082.1138167,
-    "ast_hash": "3be9954c9ae6130ebaf91177012a9d59",
+    "mtime": 1798497817.6459,
+    "seen": 1798497827.7778764,
+    "ast_hash": "f7704eae598ad23a7378d481e2bdd361",
     "semantic_hash": ""
   },
   "src/app/login/template.tsx": {
@@ -1722,9 +1722,9 @@
     "semantic_hash": ""
   },
   "src/components/sesi/assessment-phase.tsx": {
-    "mtime": 1798344518.9097366,
-    "seen": 1798344535.6723526,
-    "ast_hash": "c8ba68f652ef9fb7d6523548da07107f",
+    "mtime": 1798497634.4232168,
+    "seen": 1798497659.2248354,
+    "ast_hash": "6e16577954d9c8a233e636d6e1779b70",
     "semantic_hash": ""
   },
   "src/components/sesi/domain-grid.tsx": {
@@ -1800,9 +1800,9 @@
     "semantic_hash": ""
   },
   "src/lib/ui-sounds.ts": {
-    "mtime": 1797422460.170742,
-    "seen": 1797459733.4820366,
-    "ast_hash": "19a21dc4269bb2c5fb0f2cb8ac797ad4",
+    "mtime": 1798497596.588089,
+    "seen": 1798497659.2289507,
+    "ast_hash": "9e9c18fc2849cb117b65eb0d13b658e8",
     "semantic_hash": ""
   },
   "tests/unit/assessment-is-correct.test.ts": {

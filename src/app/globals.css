@@ -929,6 +929,31 @@ button.group .belajar-sound-viz {
   color: #0b6e4f;
 }
 
+/* Bintang utama: tetap terlihat, tidak mulai dari opacity 0. */
+.asesmen-feedback-star--still {
+  position: relative;
+  width: 4.5rem;
+  height: 4.5rem;
+  opacity: 1;
+  animation: none;
+  color: #3d7c6b;
+}
+
+.asesmen-feedback-wrong {
+  display: grid;
+  width: 4.5rem;
+  height: 4.5rem;
+  place-items: center;
+  border-radius: 9999px;
+  border: 4px solid #9b2c2c;
+  background: #ffffff;
+  color: #9b2c2c;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 1;
+}
+
 .asesmen-feedback-drop {
   position: absolute;
   display: block;
@@ -1017,7 +1042,7 @@ button.group .belajar-sound-viz {
   .asesmen-feedback-card--correct,
   .asesmen-feedback-card--incorrect {
     animation: none !important;
-    opacity: 0.85 !important;
+    opacity: 1 !important;
     transform: none !important;
   }
 }

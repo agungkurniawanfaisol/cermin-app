@@ -131,6 +131,7 @@ export default function LoginPage() {
           </div>
 
           <form
+            method="post"
             onSubmit={onSubmit}
             className="space-y-5 rounded-2xl border border-[var(--cermin-border)] bg-[var(--surface)] p-6 shadow-[0_16px_40px_-28px_color-mix(in_srgb,var(--cermin-accent)_28%,transparent)] sm:p-8"
           >

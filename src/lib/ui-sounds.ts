@@ -1,6 +1,7 @@
 /**
  * Nada UI tenang (Web Audio) — tanpa file media.
- * Hormati prefers-reduced-motion: skip.
+ * Klik navigasi hormati prefers-reduced-motion.
+ * Nada benar/salah tetap diputar: umpan balik jawaban, bukan hiasan.
  */
 
 type WindowWithWebkitAudio = Window & {
@@ -54,9 +55,21 @@ function tone(
   osc.stop(start + duration + 0.02);
 }
 
-/** Putar nada singkat. Aman dipanggil di event handler (gesture user). */
+/** Buka AudioContext di gesture sentuh, sebelum await jaringan. */
+export function primeUiAudio(): void {
+  try {
+    const ctx = getSharedContext();
+    if (!ctx) return;
+    void ctx.resume();
+  } catch {
+    // Browser menolak konteks — diam saja
+  }
+}
+
+/** Putar nada singkat. Benar/salah aman setelah primeUiAudio di ketukan yang sama. */
 export function playUiSound(kind: UiSoundKind): void {
-  if (prefersReducedMotion()) return;
+  const answerFeedback = kind === "correct" || kind === "incorrect";
+  if (!answerFeedback && prefersReducedMotion()) return;
   try {
     const ctx = getSharedContext();
     if (!ctx) return;
