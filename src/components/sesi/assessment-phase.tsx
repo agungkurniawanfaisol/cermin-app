@@ -19,6 +19,22 @@ type Props = {
   onProgress?: (progress: { current: number; total: number }) => void;
 };
 
+const FEEDBACK_MARKS = [
+  { size: "lg", x: "8%", y: "14%" },
+  { size: "md", x: "22%", y: "8%" },
+  { size: "sm", x: "38%", y: "16%" },
+  { size: "md", x: "62%", y: "7%" },
+  { size: "lg", x: "78%", y: "16%" },
+  { size: "sm", x: "6%", y: "36%" },
+  { size: "md", x: "86%", y: "38%" },
+  { size: "sm", x: "10%", y: "58%" },
+  { size: "md", x: "82%", y: "60%" },
+  { size: "lg", x: "16%", y: "76%" },
+  { size: "sm", x: "36%", y: "82%" },
+  { size: "md", x: "58%", y: "78%" },
+  { size: "lg", x: "76%", y: "80%" },
+] as const;
+
 function kindLabel(kind: Props["kind"]): string {
   if (kind === "PRETEST") return "Pretest";
   if (kind === "POSTTEST") return "Posttest";
@@ -263,12 +279,31 @@ export function AssessmentPhase({
 
         {kind === "QUIZ" && quizFeedback ? (
           <div
-            className={`asesmen-feedback-overlay asesmen-feedback-overlay--${quizFeedback} fixed inset-0 z-50 flex items-center justify-center px-4`}
+            className={`asesmen-feedback-overlay asesmen-feedback-overlay--${quizFeedback} fixed inset-0 z-50 flex items-center justify-center overflow-hidden px-4`}
             role="status"
             aria-live="assertive"
           >
+            <div className="pointer-events-none absolute inset-0" aria-hidden>
+              {FEEDBACK_MARKS.map((mark) =>
+                quizFeedback === "correct" ? (
+                  <span
+                    key={`${mark.x}-${mark.y}`}
+                    className={`asesmen-feedback-star asesmen-feedback-star--still asesmen-feedback-mark asesmen-feedback-mark--${mark.size}`}
+                    style={{ left: mark.x, top: mark.y }}
+                  />
+                ) : (
+                  <span
+                    key={`${mark.x}-${mark.y}`}
+                    className={`asesmen-feedback-wrong asesmen-feedback-mark asesmen-feedback-mark--${mark.size}`}
+                    style={{ left: mark.x, top: mark.y }}
+                  >
+                    ✕
+                  </span>
+                ),
+              )}
+            </div>
             <div
-              className={`asesmen-feedback-card--${quizFeedback} flex flex-col items-center gap-3 rounded-3xl bg-[var(--surface,#ffffff)] px-8 py-6 shadow-lg`}
+              className={`asesmen-feedback-card--${quizFeedback} relative z-10 flex flex-col items-center gap-3 rounded-3xl bg-[var(--surface,#ffffff)] px-8 py-6 shadow-lg`}
             >
               {quizFeedback === "correct" ? (
                 <span

@@ -1,12 +1,9 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen } from "lucide-react";
-import {
-  enterDomain,
-  type SessionDomainCard,
-} from "@/server/actions/sessions";
+import type { SessionDomainCard } from "@/server/actions/sessions";
 import { Button } from "@/components/ui/button";
 import {
   loadMediaUrl,
@@ -113,25 +110,13 @@ export function DomainGrid({
   onGoPosttest,
 }: Props) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
 
   function openDomain(storyId: string) {
-    setError(null);
     setPendingId(storyId);
-    startTransition(async () => {
-      const result = await enterDomain({ sessionId, storyId });
-      if (!result.ok) {
-        setPendingId(null);
-        setError(result.error);
-        return;
-      }
-      const belajarHref = `/belajar/${sessionId}?from=hub`;
-      router.prefetch(belajarHref);
-      router.refresh();
-      router.push(belajarHref);
-    });
+    router.push(
+      `/belajar/${sessionId}?from=hub&story=${encodeURIComponent(storyId)}`,
+    );
   }
 
   if (domains.length === 0) {
@@ -156,7 +141,7 @@ export function DomainGrid({
         aria-label="Daftar cerita"
       >
         {domains.map((d) => {
-          const isDisabled = pending || d.locked;
+          const isDisabled = pendingId !== null || d.locked;
           const subtitle = domainSubtitle(d, pendingId);
           return (
             <li key={d.storyId}>
@@ -202,15 +187,6 @@ export function DomainGrid({
           );
         })}
       </ul>
-
-      {error ? (
-        <p
-          className="text-center text-sm text-[var(--danger,#9b2c2c)]"
-          role="alert"
-        >
-          {error}
-        </p>
-      ) : null}
 
       {allComplete ? (
         <div className="flex justify-center pt-2">

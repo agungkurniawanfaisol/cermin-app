@@ -991,23 +991,33 @@ export async function enterDomain(
       };
     }
     const user = await requireSession();
-    const session = await prisma.learningSession.findUnique({
-      where: { id: parsed.data.sessionId },
-      select: {
-        id: true,
-        phase: true,
-        endedAt: true,
-        ledByUserId: true,
-        domainProgress: {
-          select: {
-            storyId: true,
-            categoryId: true,
-            lastPageIndex: true,
-            completedAt: true,
+    const [session, stories] = await Promise.all([
+      prisma.learningSession.findUnique({
+        where: { id: parsed.data.sessionId },
+        select: {
+          id: true,
+          phase: true,
+          endedAt: true,
+          ledByUserId: true,
+          domainProgress: {
+            select: {
+              storyId: true,
+              categoryId: true,
+              lastPageIndex: true,
+              completedAt: true,
+            },
           },
         },
-      },
-    });
+      }),
+      prisma.story.findMany({
+        where: {
+          status: StoryStatus.PUBLISHED,
+          category: { isActive: true },
+        },
+        orderBy: [{ category: { sortOrder: "asc" } }, { title: "asc" }],
+        select: { id: true, title: true, categoryId: true },
+      }),
+    ]);
     if (!session) throw new AuthzError("Sesi tidak ditemukan", 404);
     assertCanManageSession(user, session);
     if (session.endedAt) {
@@ -1016,8 +1026,6 @@ export async function enterDomain(
     if (session.phase !== SessionPhase.DOMAIN) {
       return { ok: false, error: "Sesi belum di fase Cerita" };
     }
-
-    const stories = await listPublishedStoryCards();
     const progressByStory = new Map(
       session.domainProgress.map((p) => [p.storyId, p]),
     );
@@ -1587,6 +1595,15 @@ export async function getSessionForReader(
   const studentOptions = [session.student];
 
   const allPageIds = pages.map((p) => p.id).filter(Boolean);
+  const currentIndex = Math.max(
+    0,
+    Math.min(pages.length - 1, session.currentPageIndex ?? 0),
+  );
+  const signPageIds = new Set(
+    [currentIndex - 1, currentIndex, currentIndex + 1]
+      .filter((i) => i >= 0 && i < pages.length)
+      .map((i) => pages[i]!.id),
+  );
 
   const mediaRows: ReaderMediaRow[] =
     allPageIds.length === 0
@@ -1614,9 +1631,11 @@ export async function getSessionForReader(
     mediaByPage.set(m.pageId, list);
   }
 
-  // Semua gambar halaman ini. Foto murid sesi dulu, lalu gambar bersama. Audio tidak ditandatangani.
+  // Tanda tangan hanya halaman sekarang ±1. Halaman lain mengambil URL saat dibuka.
   const signableImages = mediaRows.filter(
     (m) =>
+      m.pageId != null &&
+      signPageIds.has(m.pageId) &&
       m.kind === MediaKind.IMAGE &&
       (m.studentId == null || m.studentId === studentId),
   );

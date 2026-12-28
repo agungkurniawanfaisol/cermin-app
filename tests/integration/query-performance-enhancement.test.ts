@@ -265,6 +265,96 @@ describe("Query Performance & Caching Enhancements", () => {
       ]);
       expect(session.observations).toHaveLength(1);
     });
+
+    it("signs images only for the current page and the next one", async () => {
+      requireSession.mockResolvedValue({
+        id: "therapist-1",
+        role: "TERAPIS",
+        status: "ACTIVE",
+      });
+      assertCanReadSession.mockResolvedValue(undefined);
+      userPreferenceFindUnique.mockResolvedValue({
+        textSize: "MD",
+        audioEnabled: true,
+      });
+      storageCreateSignedUrls.mockResolvedValue({
+        data: [
+          { signedUrl: "https://signed.example/a", path: "a.jpg" },
+          { signedUrl: "https://signed.example/b", path: "b.jpg" },
+        ],
+        error: null,
+      });
+      mediaAssetFindMany.mockResolvedValue([
+        {
+          id: "media-1",
+          pageId: "page-1",
+          kind: "IMAGE",
+          altText: null,
+          sortOrder: 0,
+          studentId: null,
+          storageKey: "a.jpg",
+          storageBucket: "cermin-media",
+        },
+        {
+          id: "media-2",
+          pageId: "page-2",
+          kind: "IMAGE",
+          altText: null,
+          sortOrder: 0,
+          studentId: null,
+          storageKey: "b.jpg",
+          storageBucket: "cermin-media",
+        },
+        {
+          id: "media-3",
+          pageId: "page-3",
+          kind: "IMAGE",
+          altText: null,
+          sortOrder: 0,
+          studentId: null,
+          storageKey: "c.jpg",
+          storageBucket: "cermin-media",
+        },
+      ]);
+      learningSessionFindUnique.mockResolvedValue({
+        id: VALID_SESSION_ID,
+        startedAt: new Date(),
+        endedAt: null,
+        phase: "DOMAIN",
+        currentPageIndex: 0,
+        currentCategoryId: null,
+        studentId: VALID_STUDENT_A,
+        storyId: "story-1",
+        ledByUserId: "therapist-1",
+        student: { id: VALID_STUDENT_A, initials: "ALY", displayName: "Alya" },
+        story: {
+          id: "story-1",
+          title: "Cerita Bersama",
+          categoryId: "cat-1",
+          category: { name: "Sosial" },
+          pages: [
+            { id: "page-1", sortOrder: 1, title: "", bodyText: "Satu" },
+            { id: "page-2", sortOrder: 2, title: "", bodyText: "Dua" },
+            { id: "page-3", sortOrder: 3, title: "", bodyText: "Tiga" },
+          ],
+        },
+        observations: [],
+      });
+
+      const session = await getSessionForReader(VALID_SESSION_ID);
+
+      expect(storageCreateSignedUrls).toHaveBeenCalledWith(
+        ["a.jpg", "b.jpg"],
+        300,
+      );
+      expect(session.pages[0]?.storyImages[0]?.url).toBe(
+        "https://signed.example/a",
+      );
+      expect(session.pages[1]?.storyImages[0]?.url).toBe(
+        "https://signed.example/b",
+      );
+      expect(session.pages[2]?.storyImages[0]?.url).toBeNull();
+    });
   });
 
   describe("signedUrlCache: in-memory caching and eviction", () => {

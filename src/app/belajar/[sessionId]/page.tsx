@@ -1,9 +1,10 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { PageLoading } from "@/components/ui/page-loading";
 import { ClientRedirect } from "@/components/ui/client-redirect";
 import { SessionReader } from "@/components/belajar/session-reader";
 import { AuthzError } from "@/server/policies/access";
-import { getSessionForReader } from "@/server/actions/sessions";
+import { enterDomain, getSessionForReader } from "@/server/actions/sessions";
 
 async function BelajarSessionContent({
   params,
@@ -17,6 +18,35 @@ async function BelajarSessionContent({
   const fromRaw = sp.from;
   const fromHub =
     fromRaw === "hub" || (Array.isArray(fromRaw) && fromRaw[0] === "hub");
+  const storyRaw = sp.story;
+  const requestedStory =
+    typeof storyRaw === "string"
+      ? storyRaw
+      : Array.isArray(storyRaw)
+        ? storyRaw[0]
+        : undefined;
+
+  if (requestedStory) {
+    const opened = await enterDomain({
+      sessionId,
+      storyId: requestedStory,
+    });
+    if (!opened.ok) {
+      return (
+        <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col items-center justify-center gap-4 px-4">
+          <p className="text-center text-lg text-[var(--text,#1f2933)]">
+            {opened.error}
+          </p>
+          <Link
+            href={`/sesi/jalankan/${sessionId}`}
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--accent,#3d7c6b)] px-5 text-base text-white"
+          >
+            Kembali ke daftar cerita
+          </Link>
+        </main>
+      );
+    }
+  }
 
   let session;
   try {
