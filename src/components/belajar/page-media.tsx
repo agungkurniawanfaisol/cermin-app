@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
+import { STORY_IMAGE_DISPLAY } from "@/lib/story-image";
 import {
   loadMediaUrl,
   peekMediaUrl,
@@ -71,7 +72,9 @@ export function PageImage({
 
     void (async () => {
       try {
-        const signed = await loadMediaUrl(image.id);
+        const signed = await loadMediaUrl(image.id, {
+          width: STORY_IMAGE_DISPLAY.width,
+        });
         if (!cancelled) setUrl(signed);
       } catch (err) {
         if (!cancelled) {

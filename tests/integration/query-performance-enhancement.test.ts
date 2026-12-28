@@ -266,7 +266,7 @@ describe("Query Performance & Caching Enhancements", () => {
       expect(session.observations).toHaveLength(1);
     });
 
-    it("signs images only for the current page and the next one", async () => {
+    it("signs a small image only for the current page", async () => {
       requireSession.mockResolvedValue({
         id: "therapist-1",
         role: "TERAPIS",
@@ -344,15 +344,16 @@ describe("Query Performance & Caching Enhancements", () => {
       const session = await getSessionForReader(VALID_SESSION_ID);
 
       expect(storageCreateSignedUrls).toHaveBeenCalledWith(
-        ["a.jpg", "b.jpg"],
+        ["a.jpg"],
         300,
+        {
+          transform: { width: 960, quality: 68, resize: "contain" },
+        },
       );
       expect(session.pages[0]?.storyImages[0]?.url).toBe(
         "https://signed.example/a",
       );
-      expect(session.pages[1]?.storyImages[0]?.url).toBe(
-        "https://signed.example/b",
-      );
+      expect(session.pages[1]?.storyImages[0]?.url).toBeNull();
       expect(session.pages[2]?.storyImages[0]?.url).toBeNull();
     });
   });
@@ -400,11 +401,12 @@ describe("Query Performance & Caching Enhancements", () => {
         status: "ACTIVE",
       });
       loadMediaForSignedUrl.mockResolvedValue({
+        id: VALID_MEDIA_ID,
         storageBucket: "cermin-media",
         storageKey: "media/1.png",
       });
-      storageCreateSignedUrl.mockResolvedValue({
-        data: { signedUrl: "https://example.com/signed-media.png" },
+      storageCreateSignedUrls.mockResolvedValue({
+        data: [{ signedUrl: "https://example.com/signed-media.png" }],
         error: null,
       });
 

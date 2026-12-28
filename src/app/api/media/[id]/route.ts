@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import {
-  getCachedSignedUrl,
-  setCachedSignedUrl,
-} from "@/lib/signed-url-cache";
+import { signMediaUrls } from "@/lib/sign-media-urls";
+import { STORY_IMAGE_DISPLAY } from "@/lib/story-image";
 import {
   AuthzError,
   loadMediaForSignedUrl,
@@ -35,25 +32,26 @@ export async function GET(
     }
 
     const media = await loadMediaForSignedUrl(user, parsed.data.id);
-    let signedUrl = getCachedSignedUrl(media.storageBucket, media.storageKey);
+    const display =
+      request.nextUrl.searchParams.get("w") === String(STORY_IMAGE_DISPLAY.width)
+        ? STORY_IMAGE_DISPLAY
+        : undefined;
+    const signed = await signMediaUrls(
+      [
+        {
+          id: media.id,
+          storageKey: media.storageKey,
+          storageBucket: media.storageBucket,
+        },
+      ],
+      SIGNED_TTL_SECONDS,
+      display,
+    );
+    const signedUrl = signed.get(media.id);
     if (!signedUrl) {
-      const supabase = getSupabaseAdmin();
-      const { data, error } = await supabase.storage
-        .from(media.storageBucket)
-        .createSignedUrl(media.storageKey, SIGNED_TTL_SECONDS);
-
-      if (error || !data?.signedUrl) {
-        return NextResponse.json(
-          { error: "Gagal membuat URL media" },
-          { status: 500 },
-        );
-      }
-      signedUrl = data.signedUrl;
-      setCachedSignedUrl(
-        media.storageBucket,
-        media.storageKey,
-        signedUrl,
-        SIGNED_TTL_SECONDS,
+      return NextResponse.json(
+        { error: "Gagal membuat URL media" },
+        { status: 500 },
       );
     }
 
