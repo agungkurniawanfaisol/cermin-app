@@ -39,6 +39,7 @@ export function SessionHubShell({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [assessLoading, setAssessLoading] = useState(false);
+  const [openingStories, setOpeningStories] = useState(false);
   const [pretestQuestions, setPretestQuestions] = useState(pretestInit);
   const [posttestQuestions, setPosttestQuestions] = useState(posttestInit);
   const [loadedKinds, setLoadedKinds] = useState<Set<AssessPhase>>(() => {
@@ -145,8 +146,12 @@ export function SessionHubShell({
 
     setError(null);
     phaseAdvanceLockRef.current = true;
-    setPhase(next);
-    phaseRef.current = next;
+    if (next === "DOMAIN") {
+      setOpeningStories(true);
+    } else {
+      setPhase(next);
+      phaseRef.current = next;
+    }
     startTransition(async () => {
       try {
         const result = await advanceSessionPhase({
@@ -181,6 +186,7 @@ export function SessionHubShell({
         }
       } finally {
         phaseAdvanceLockRef.current = false;
+        setOpeningStories(false);
       }
     });
   }
@@ -261,7 +267,14 @@ export function SessionHubShell({
           </p>
         ) : null}
 
-        {phase === "PRETEST" || phase === "POSTTEST" ? (
+        {openingStories ? (
+          <p
+            className="px-4 py-12 text-center text-sm text-[var(--cermin-muted,#5c6b73)]"
+            role="status"
+          >
+            Membuka cerita…
+          </p>
+        ) : phase === "PRETEST" || phase === "POSTTEST" ? (
           !assessKindReady ? (
             <p
               className="px-4 py-12 text-center text-sm text-[var(--cermin-muted,#5c6b73)]"
@@ -292,7 +305,7 @@ export function SessionHubShell({
           )
         ) : null}
 
-        {phase === "DOMAIN" ? (
+        {phase === "DOMAIN" && !openingStories ? (
           <DomainGrid
             sessionId={hub.id}
             domains={hub.domains}

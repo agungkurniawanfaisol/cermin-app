@@ -189,6 +189,36 @@ describe("enterDomain page cursor", () => {
       data: { storyId: STORY_2, pageIndex: 1 },
     });
   });
+
+  it("pretest yang baru selesai langsung membuka cerita dan masuk fase Cerita", async () => {
+    learningSessionFindUnique.mockResolvedValue({
+      id: SESSION_ID,
+      phase: "PRETEST",
+      endedAt: null,
+      ledByUserId: "terapis-1",
+      domainProgress: [],
+    });
+
+    const { enterDomain } = await import("@/server/actions/sessions");
+    const result = await enterDomain({
+      sessionId: SESSION_ID,
+      storyId: STORY_1,
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      data: { storyId: STORY_1, pageIndex: 0 },
+    });
+    expect(learningSessionUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          phase: "DOMAIN",
+          storyId: STORY_1,
+          currentPageIndex: 0,
+        }),
+      }),
+    );
+  });
 });
 
 describe("saveSessionCursor page clamp", () => {

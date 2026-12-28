@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import Link from "next/link";
 import { PageLoading } from "@/components/ui/page-loading";
 import { ClientRedirect } from "@/components/ui/client-redirect";
@@ -13,6 +14,7 @@ async function BelajarSessionContent({
   params: Promise<{ sessionId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await connection();
   const { sessionId } = await params;
   const sp = await searchParams;
   const fromRaw = sp.from;

@@ -829,19 +829,6 @@ export async function advanceSessionPhase(
       return { ok: false, error: "Transisi fase tidak diizinkan" };
     }
 
-    const domains = await loadDomainCards(session.domainProgress);
-    if (
-      nextPhase === SessionPhase.QUIZ ||
-      nextPhase === SessionPhase.POSTTEST
-    ) {
-      if (domains.length === 0 || !domains.every((d) => d.completed)) {
-        return {
-          ok: false,
-          error: "Selesaikan semua cerita sebelum Posttest",
-        };
-      }
-    }
-
     const data: Prisma.LearningSessionUpdateInput = {
       phase: nextPhase,
     };
@@ -854,11 +841,31 @@ export async function advanceSessionPhase(
       data.endedAt = new Date();
     }
 
-    const updated = await prisma.learningSession.update({
-      where: { id: session.id },
-      data,
-      select: { id: true, phase: true, endedAt: true },
-    });
+    const needsAllStories =
+      nextPhase === SessionPhase.QUIZ || nextPhase === SessionPhase.POSTTEST;
+    const gatedDomains = needsAllStories
+      ? await loadDomainCards(session.domainProgress)
+      : null;
+    if (
+      gatedDomains &&
+      (gatedDomains.length === 0 || !gatedDomains.every((d) => d.completed))
+    ) {
+      return {
+        ok: false,
+        error: "Selesaikan semua cerita sebelum Posttest",
+      };
+    }
+
+    const [updated, domains] = await Promise.all([
+      prisma.learningSession.update({
+        where: { id: session.id },
+        data,
+        select: { id: true, phase: true, endedAt: true },
+      }),
+      gatedDomains
+        ? Promise.resolve(gatedDomains)
+        : loadDomainCards(session.domainProgress),
+    ]);
 
     if (nextPhase === SessionPhase.DONE) {
       await writeAudit({
@@ -992,41 +999,49 @@ export async function enterDomain(
       };
     }
     const user = await requireSession();
-    const [session, stories] = await Promise.all([
-      prisma.learningSession.findUnique({
-        where: { id: parsed.data.sessionId },
-        select: {
-          id: true,
-          phase: true,
-          endedAt: true,
-          ledByUserId: true,
-          domainProgress: {
-            select: {
-              storyId: true,
-              categoryId: true,
-              lastPageIndex: true,
-              completedAt: true,
-            },
+    const storiesPromise = prisma.story.findMany({
+      where: {
+        status: StoryStatus.PUBLISHED,
+        category: { isActive: true },
+      },
+      orderBy: [{ category: { sortOrder: "asc" } }, { title: "asc" }],
+      select: { id: true, title: true, categoryId: true },
+    });
+    const session = await prisma.learningSession.findUnique({
+      where: { id: parsed.data.sessionId },
+      select: {
+        id: true,
+        phase: true,
+        endedAt: true,
+        ledByUserId: true,
+        domainProgress: {
+          select: {
+            storyId: true,
+            categoryId: true,
+            lastPageIndex: true,
+            completedAt: true,
           },
         },
-      }),
-      prisma.story.findMany({
-        where: {
-          status: StoryStatus.PUBLISHED,
-          category: { isActive: true },
-        },
-        orderBy: [{ category: { sortOrder: "asc" } }, { title: "asc" }],
-        select: { id: true, title: true, categoryId: true },
-      }),
-    ]);
+      },
+    });
     if (!session) throw new AuthzError("Sesi tidak ditemukan", 404);
     assertCanManageSession(user, session);
     if (session.endedAt) {
+      void storiesPromise.catch((error) => {
+        console.error("[enterDomain] story list", error);
+      });
       return { ok: false, error: "Sesi sudah berakhir" };
     }
-    if (session.phase !== SessionPhase.DOMAIN) {
+    const canOpenStory =
+      session.phase === SessionPhase.DOMAIN ||
+      session.phase === SessionPhase.PRETEST;
+    if (!canOpenStory) {
+      void storiesPromise.catch((error) => {
+        console.error("[enterDomain] story list", error);
+      });
       return { ok: false, error: "Sesi belum di fase Cerita" };
     }
+    const stories = await storiesPromise;
     const progressByStory = new Map(
       session.domainProgress.map((p) => [p.storyId, p]),
     );
@@ -1068,6 +1083,9 @@ export async function enterDomain(
       await tx.learningSession.update({
         where: { id: session.id },
         data: {
+          ...(session.phase === SessionPhase.PRETEST
+            ? { phase: SessionPhase.DOMAIN }
+            : {}),
           storyId: target.storyId,
           currentCategoryId: target.categoryId,
           currentPageIndex: pageIndex,

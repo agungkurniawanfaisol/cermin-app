@@ -1,7 +1,7 @@
 # Graph Report - cermin-app  (2026-12-29)
 
 ## Corpus Check
-- 357 files · ~145,915 words
+- 357 files · ~146,081 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: .woff2 5, (none) 2, .ico 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8da66561`
+- Built from commit: `d1d3129e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -601,15 +601,15 @@ Nodes (8): vitest, auditCreate, learningSessionFindUnique, requireSession, reval
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `react` connect `react` to `delete-story-dialog.tsx`, `sesi/page.tsx`, `dashboard/page.tsx`, `PageLoading`, `murid/[id]/page.tsx`, `SessionHubShell`, `package.json`, `students.ts`, `user-account-menu.tsx`, `sessions.ts`, `story-preview-panel.tsx`, `dashboard-top-bar.tsx`, `dependencies`, `loadMediaUrl`, `button.tsx`, `assessment-phase.tsx`, `updateMyPreference`, `requireSession`, `session-start-flow.tsx`, `auth.ts`, `assessment-admin-client.tsx`, `pengaturan/page.tsx`, `CalmSenseBackdrop`, `theme-switcher.tsx`, `dashboard-shell.ts`, `select.tsx`, `status-timeline.tsx`, `table.tsx`, `reset-session-button.tsx`, `story-list.tsx`, `queries/session-cohort.ts`, `student-detail-tabs.tsx`, `queries/branding.ts`, `access.ts`, `landing-page.tsx`, `AuthzError`, `ulasan/[sessionId]/page.tsx`, `next`, `session-start-entry.tsx`, `assignment-actions.tsx`, `card.tsx`?**
-  _High betweenness centrality (0.156) - this node is a cross-community bridge._
+  _High betweenness centrality (0.120) - this node is a cross-community bridge._
 - **Should `delete-story-dialog.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.12025901942645699 - nodes in this community are weakly interconnected._
 - **Why does `next` connect `next` to `delete-story-dialog.tsx`, `cerita/page.tsx`, `sesi/page.tsx`, `AssessmentAdminClient`, `dashboard/page.tsx`, `PageLoading`, `murid/[id]/page.tsx`, `SessionHubShell`, `package.json`, `students.ts`, `user-account-menu.tsx`, `sessions.ts`, `student-report-panel.tsx`, `dashboard-top-bar.tsx`, `dependencies`, `loadMediaUrl`, `assessment-phase.tsx`, `mcq-storage.ts`, `story.ts`, `requireSession`, `session-start-flow.tsx`, `react`, `auth.ts`, `format-date.ts`, `assessment-admin-client.tsx`, `actions/password.ts`, `pengaturan/page.tsx`, `edit-student-profile-form.tsx`, `theme-switcher.tsx`, `dashboard-shell.ts`, `status-timeline.tsx`, `dashboard-breadcrumbs.tsx`, `actions/audit.ts`, `reset-session-button.tsx`, `story-list.tsx`, `guides.ts`, `student-detail-tabs.tsx`, `queries/branding.ts`, `access.ts`, `assessments.ts`, `getSupabaseAdmin`, `landing-page.tsx`, `AuthzError`, `ulasan/[sessionId]/page.tsx`, `assertCanAccessStudent`, `session-start-entry.tsx`, `query-performance-enhancement.test.ts`, `evaluations.ts`, `actions/branding.ts`, `assignment-actions.tsx`, `actions/branding.ts`?**
-  _High betweenness centrality (0.117) - this node is a cross-community bridge._
+  _High betweenness centrality (0.106) - this node is a cross-community bridge._
 - **Should `AssessmentAdminClient` be split into smaller, more focused modules?**
   _Cohesion score 0.1471861471861472 - nodes in this community are weakly interconnected._
-- **Why does `writeAudit()` connect `writeAudit` to `AssessmentAdminClient`, `SessionHubShell`, `invites.ts`, `students.ts`, `sessions.ts`, `ensure-session-student.ts`, `updateMyPreference`, `story.ts`, `session-start-flow.tsx`, `transitionStoryStatus`, `edit-student-profile-form.tsx`, `Test Plan — CERMIN`, `theme-switcher.tsx`, `status-timeline.tsx`, `reset-session-button.tsx`, `guides.ts`, `File map`, `lib/audit.ts`, `assessments.ts`, `AuthzError`, `session-start-entry.tsx`, `evaluations.ts`, `actions/branding.ts`, `assignment-actions.tsx`, `toActionError`, `actions/branding.ts`?**
-  _High betweenness centrality (0.068) - this node is a cross-community bridge._
+- **Why does `@prisma/client` connect `db.ts` to `cerita/page.tsx`, `invite-disable-authz.test.ts`, `invites.ts`, `package.json`, `assertCanLeadSession`, `seed.ts`, `students.ts`, `sessions.ts`, `media-student-authz.test.ts`, `dependencies`, `ensure-session-student.ts`, `updateMyPreference`, `story.ts`, `requireSession`, `react`, `helpers.ts`, `dotenv`, `theme-switcher.tsx`, `dashboard-shell.ts`, `actions/audit.ts`, `guides.ts`, `lib/audit.ts`, `access.ts`, `assessments.ts`, `dashboard.ts`, `toActionError`?**
+  _High betweenness centrality (0.078) - this node is a cross-community bridge._
 - **Should `SessionHubShell` be split into smaller, more focused modules?**
   _Cohesion score 0.10887096774193548 - nodes in this community are weakly interconnected._
 - **Should `package.json` be split into smaller, more focused modules?**
