@@ -1,7 +1,7 @@
 # Graph Report - cermin-app  (2026-12-29)
 
 ## Corpus Check
-- 356 files · ~145,558 words
+- 356 files · ~145,559 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: .woff2 5, (none) 2, .ico 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e06e4562`
+- Built from commit: `bceb1d9c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -144,16 +144,16 @@
 10. `requireRole()` - 51 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `2. Keputusan yang disepakati` --references--> `updateSessionStudent()`  [INFERRED]
+  docs/superpowers/specs/2026-10-16-sesi-category-story-player-design.md → src/server/actions/sessions.ts
+- `7. Media access flow` --references--> `assertCanAccessMedia()`  [INFERRED]
+  docs/ACCESS-CONTROL.md → src/server/policies/access.ts
 - `Self-review` --references--> `canAccessStudent()`  [INFERRED]
   docs/superpowers/plans/2026-10-15-cermin-mvp.md → src/server/policies/access.ts
 - `Task 5: Invites + user management (Admin)` --references--> `writeAudit()`  [INFERRED]
   docs/superpowers/plans/2026-10-15-cermin-mvp.md → src/lib/audit.ts
 - `4. Priority cases — Integration` --references--> `writeAudit()`  [INFERRED]
   docs/TEST-PLAN.md → src/lib/audit.ts
-- `Invarian non-nego` --references--> `assertCanAccessStudent()`  [INFERRED]
-  AGENTS.md → src/server/policies/access.ts
-- `1. Principles` --references--> `assertCanAccessStudent()`  [INFERRED]
-  docs/ACCESS-CONTROL.md → src/server/policies/access.ts
 
 ## Import Cycles
 - None detected.
@@ -614,16 +614,16 @@ Nodes (22): Desain — Foto profil keluarga murid, Di luar lingkup, Keputusan, G
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `next` connect `next` to `delete-story-dialog.tsx`, `cerita/page.tsx`, `dashboard/page.tsx`, `PageLoading`, `SessionHubShell`, `invites.ts`, `package.json`, `access.ts`, `students.ts`, `user-account-menu.tsx`, `sessions.ts`, `query-performance-optimizations.test.ts`, `dashboard-top-bar.tsx`, `dependencies`, `loadMediaUrl`, `button.tsx`, `student-report-panel.tsx`, `story.ts`, `requireSession`, `session-start-flow.tsx`, `ulasan/[sessionId]/page.tsx`, `assessment-admin-client.tsx`, `pengaturan/page.tsx`, `edit-student-profile-form.tsx`, `theme-switcher.tsx`, `dashboard-shell.ts`, `status-timeline.tsx`, `dashboard-breadcrumbs.tsx`, `cn`, `actions/audit.ts`, `addObservation`, `pratinjau/page.tsx`, `guides.ts`, `student-detail-tabs.tsx`, `student-avatar-uploader.tsx`, `branding-public.ts`, `mcq-storage.ts`, `db.ts`, `assessments.ts`, `avatar-storage.ts`, `landing-page.tsx`, `session-reader.tsx`, `format-date.ts`, `next`, `session-start-entry.tsx`, `query-performance-enhancement.test.ts`, `evaluations.ts`, `actions/branding.ts`, `assignment-actions.tsx`, `avatars.ts`?**
-  _High betweenness centrality (0.130) - this node is a cross-community bridge._
+- **Why does `react` connect `next` to `delete-story-dialog.tsx`, `sesi/page.tsx`, `PageLoading`, `SessionHubShell`, `package.json`, `access.ts`, `students.ts`, `user-account-menu.tsx`, `sessions.ts`, `story-preview-panel.tsx`, `queries/session-review.ts`, `dashboard-top-bar.tsx`, `dependencies`, `loadMediaUrl`, `button.tsx`, `requireSession`, `session-start-flow.tsx`, `assessment-admin-client.tsx`, `pengaturan/page.tsx`, `updateMyPreference`, `CalmSenseBackdrop`, `edit-student-profile-form.tsx`, `dashboard-shell.ts`, `select.tsx`, `status-timeline.tsx`, `cn`, `addObservation`, `next`, `queries/session-cohort.ts`, `student-detail-tabs.tsx`, `student-avatar-uploader.tsx`, `branding-public.ts`, `landing-page.tsx`, `session-reader.tsx`, `install-hint.tsx`, `session-start-entry.tsx`, `assignment-actions.tsx`, `avatars.ts`?**
+  _High betweenness centrality (0.144) - this node is a cross-community bridge._
 - **Should `delete-story-dialog.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.09993011879804332 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `next` to `delete-story-dialog.tsx`, `sesi/page.tsx`, `PageLoading`, `SessionHubShell`, `package.json`, `access.ts`, `students.ts`, `user-account-menu.tsx`, `sessions.ts`, `story-preview-panel.tsx`, `queries/session-review.ts`, `dashboard-top-bar.tsx`, `dependencies`, `loadMediaUrl`, `button.tsx`, `requireSession`, `session-start-flow.tsx`, `assessment-admin-client.tsx`, `pengaturan/page.tsx`, `updateMyPreference`, `CalmSenseBackdrop`, `edit-student-profile-form.tsx`, `dashboard-shell.ts`, `select.tsx`, `status-timeline.tsx`, `cn`, `addObservation`, `next`, `queries/session-cohort.ts`, `student-detail-tabs.tsx`, `student-avatar-uploader.tsx`, `branding-public.ts`, `landing-page.tsx`, `session-reader.tsx`, `install-hint.tsx`, `session-start-entry.tsx`, `assignment-actions.tsx`, `avatars.ts`?**
-  _High betweenness centrality (0.120) - this node is a cross-community bridge._
+- **Why does `next` connect `next` to `delete-story-dialog.tsx`, `cerita/page.tsx`, `dashboard/page.tsx`, `PageLoading`, `SessionHubShell`, `invites.ts`, `package.json`, `access.ts`, `students.ts`, `user-account-menu.tsx`, `sessions.ts`, `query-performance-optimizations.test.ts`, `dashboard-top-bar.tsx`, `dependencies`, `loadMediaUrl`, `button.tsx`, `student-report-panel.tsx`, `story.ts`, `requireSession`, `session-start-flow.tsx`, `ulasan/[sessionId]/page.tsx`, `assessment-admin-client.tsx`, `pengaturan/page.tsx`, `edit-student-profile-form.tsx`, `theme-switcher.tsx`, `dashboard-shell.ts`, `status-timeline.tsx`, `dashboard-breadcrumbs.tsx`, `cn`, `actions/audit.ts`, `addObservation`, `pratinjau/page.tsx`, `guides.ts`, `student-detail-tabs.tsx`, `student-avatar-uploader.tsx`, `branding-public.ts`, `mcq-storage.ts`, `db.ts`, `assessments.ts`, `avatar-storage.ts`, `landing-page.tsx`, `session-reader.tsx`, `format-date.ts`, `next`, `session-start-entry.tsx`, `query-performance-enhancement.test.ts`, `evaluations.ts`, `actions/branding.ts`, `assignment-actions.tsx`, `avatars.ts`?**
+  _High betweenness centrality (0.125) - this node is a cross-community bridge._
 - **Should `SessionHubShell` be split into smaller, more focused modules?**
   _Cohesion score 0.12698412698412698 - nodes in this community are weakly interconnected._
-- **Why does `writeAudit()` connect `toActionError` to `sesi/page.tsx`, `AssessmentAdminClient`, `SessionHubShell`, `invites.ts`, `students.ts`, `sessions.ts`, `AuthzError`, `PagesEditor`, `story.ts`, `session-start-flow.tsx`, `transitionStoryStatus`, `actions/media.ts`, `updateMyPreference`, `Test Plan — CERMIN`, `theme-switcher.tsx`, `status-timeline.tsx`, `guides.ts`, `File map`, `lib/audit.ts`, `db.ts`, `assessments.ts`, `session-reader.tsx`, `session-start-entry.tsx`, `evaluations.ts`, `actions/branding.ts`, `assignment-actions.tsx`, `avatars.ts`?**
-  _High betweenness centrality (0.051) - this node is a cross-community bridge._
+- **Why does `requireSession` connect `requireSession` to `cerita/page.tsx`, `sesi/page.tsx`, `AssessmentAdminClient`, `PageLoading`, `SessionHubShell`, `invites.ts`, `access.ts`, `students.ts`, `sessions.ts`, `query-performance-optimizations.test.ts`, `queries/session-review.ts`, `AuthzError`, `story.ts`, `session-start-flow.tsx`, `pengaturan/page.tsx`, `updateMyPreference`, `theme-switcher.tsx`, `dashboard-shell.ts`, `status-timeline.tsx`, `addObservation`, `next`, `pratinjau/page.tsx`, `guides.ts`, `queries/session-cohort.ts`, `mcq-storage.ts`, `db.ts`, `assessments.ts`, `dashboard.ts`, `session-reader.tsx`, `format-date.ts`, `session-start-entry.tsx`, `query-performance-enhancement.test.ts`, `evaluations.ts`, `actions/branding.ts`, `toActionError`, `avatars.ts`?**
+  _High betweenness centrality (0.052) - this node is a cross-community bridge._
 - **Should `invites.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.05747126436781609 - nodes in this community are weakly interconnected._
 - **Should `package.json` be split into smaller, more focused modules?**
