@@ -130,28 +130,28 @@ export function DomainGrid({
   }
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col gap-3 overflow-y-auto px-3 py-3 sm:gap-4 sm:px-6 sm:py-4 md:px-8 lg:px-10">
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-2 overflow-hidden px-3 py-2 sm:gap-3 sm:px-6 sm:py-3 md:px-8">
       <p className="sr-only">
         Selesaikan cerita berurutan. Cerita berikutnya terbuka setelah yang
         sebelumnya selesai.
       </p>
 
       <ul
-        className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4"
+        className="grid min-h-0 flex-1 grid-cols-2 gap-2 [grid-auto-rows:minmax(0,1fr)] sm:grid-cols-3 sm:gap-3"
         aria-label="Daftar cerita"
       >
         {domains.map((d) => {
           const isDisabled = pendingId !== null || d.locked;
           const subtitle = domainSubtitle(d, pendingId);
           return (
-            <li key={d.storyId}>
+            <li key={d.storyId} className="min-h-0">
               <button
                 type="button"
                 disabled={isDisabled}
                 onClick={() => openDomain(d.storyId)}
                 aria-label={`${d.name}. ${subtitle}`}
                 aria-disabled={d.locked || undefined}
-                className={`group flex w-full flex-col overflow-hidden rounded-2xl border text-left transition-[border-color,box-shadow,transform] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100 ${
+                className={`group flex h-full min-h-11 w-full flex-col overflow-hidden rounded-2xl border text-left transition-[border-color,box-shadow,transform] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#0b6e4f)] focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100 ${
                   d.locked
                     ? "cursor-not-allowed border-[var(--cermin-border,#d9e2ec)] bg-[var(--bg,#f7f4ef)] opacity-60"
                     : d.completed
@@ -159,28 +159,28 @@ export function DomainGrid({
                       : "border-[var(--cermin-border,#d9e2ec)] bg-[var(--surface,#ffffff)] hover:border-[var(--cermin-accent,#3d7c6b)]"
                 }`}
               >
-                <div className="relative h-24 w-full shrink-0 overflow-hidden bg-[var(--accent-soft,#e6f2ee)] sm:h-28 md:h-32">
+                <div className="relative min-h-0 w-full flex-1 overflow-hidden bg-[var(--accent-soft,#e6f2ee)]">
                   <DomainCover
                     coverMediaId={d.coverMediaId}
                     coverUrl={d.coverUrl}
                     hasCover={d.hasCover}
                   />
                 </div>
-                <div className="flex shrink-0 flex-col gap-1 px-2.5 py-3 text-center sm:px-3 sm:py-3.5">
-                  <span className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text,#1f2933)] sm:text-base">
+                <div className="flex shrink-0 flex-col gap-0.5 px-2 py-1.5 text-center sm:px-2.5 sm:py-2">
+                  <span className="line-clamp-2 text-xs font-semibold leading-tight text-[var(--text,#1f2933)] sm:text-sm">
                     {d.name}
                   </span>
-                  <span
-                    className={`line-clamp-2 text-xs leading-snug sm:text-sm ${
-                      d.completed
-                        ? "font-medium text-[var(--success,#2f6f4e)]"
-                        : d.locked
-                          ? "text-[var(--cermin-muted,#5c6b73)]"
+                  {subtitle ? (
+                    <span
+                      className={`line-clamp-1 text-[11px] leading-tight sm:text-xs ${
+                        d.completed
+                          ? "font-medium text-[var(--success,#2f6f4e)]"
                           : "text-[var(--cermin-muted,#5c6b73)]"
-                    }`}
-                  >
-                    {subtitle}
-                  </span>
+                      }`}
+                    >
+                      {subtitle}
+                    </span>
+                  ) : null}
                 </div>
               </button>
             </li>
