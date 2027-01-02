@@ -6,7 +6,7 @@ import {
   submitAssessmentAnswer,
   type AssessmentQuestionForSession,
 } from "@/server/actions/assessments";
-import { playUiSound, primeUiAudio } from "@/lib/ui-sounds";
+import { playUiSound, primeUiAudio, QUIZ_FEEDBACK_MS } from "@/lib/ui-sounds";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -175,7 +175,7 @@ export function AssessmentPhase({
           }
           setIndex(nextIndex);
           reportProgress(nextIndex);
-        }, 1200);
+        }, QUIZ_FEEDBACK_MS);
       })
       .catch(() => {
         savingRef.current = false;

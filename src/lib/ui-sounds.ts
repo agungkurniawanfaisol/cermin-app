@@ -1,8 +1,16 @@
 /**
  * Nada UI tenang (Web Audio) — tanpa file media.
  * Klik navigasi hormati prefers-reduced-motion.
- * Nada benar/salah tetap diputar: umpan balik jawaban, bukan hiasan.
+ * Benar/salah diucapkan, bukan nada: umpan balik jawaban.
  */
+
+export const ANSWER_FEEDBACK_PHRASE = {
+  correct: "Jawaban Anda Benar",
+  incorrect: "Jawaban Anda Salah",
+} as const;
+
+/** Lama overlay kuis, cukup untuk satu kalimat umpan balik. */
+export const QUIZ_FEEDBACK_MS = 2400;
 
 type WindowWithWebkitAudio = Window & {
   webkitAudioContext?: typeof AudioContext;
@@ -55,21 +63,67 @@ function tone(
   osc.stop(start + duration + 0.02);
 }
 
-/** Buka AudioContext di gesture sentuh, sebelum await jaringan. */
+function speechSynth(): SpeechSynthesis | null {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
+  return window.speechSynthesis;
+}
+
+function indonesianVoice(synth: SpeechSynthesis): SpeechSynthesisVoice | null {
+  const voices = synth.getVoices();
+  return (
+    voices.find((voice) => voice.lang.toLowerCase().replace("_", "-").startsWith("id")) ??
+    null
+  );
+}
+
+/** Buka audio di gesture sentuh, sebelum await jaringan. */
 export function primeUiAudio(): void {
   try {
     const ctx = getSharedContext();
-    if (!ctx) return;
-    void ctx.resume();
+    if (ctx) void ctx.resume();
   } catch {
     // Browser menolak konteks — diam saja
   }
+  try {
+    const synth = speechSynth();
+    if (!synth) return;
+    synth.resume();
+    synth.getVoices();
+    const unlock = new SpeechSynthesisUtterance(" ");
+    unlock.volume = 0;
+    unlock.rate = 2;
+    synth.speak(unlock);
+  } catch {
+    // Speech synthesis belum tersedia
+  }
+}
+
+function speakAnswer(kind: "correct" | "incorrect"): boolean {
+  const synth = speechSynth();
+  if (!synth) return false;
+  synth.cancel();
+  synth.resume();
+  const utterance = new SpeechSynthesisUtterance(ANSWER_FEEDBACK_PHRASE[kind]);
+  utterance.lang = "id-ID";
+  utterance.rate = 0.92;
+  utterance.pitch = 1;
+  const voice = indonesianVoice(synth);
+  if (voice) utterance.voice = voice;
+  synth.speak(utterance);
+  return true;
 }
 
 /** Putar nada singkat. Benar/salah aman setelah primeUiAudio di ketukan yang sama. */
 export function playUiSound(kind: UiSoundKind): void {
   const answerFeedback = kind === "correct" || kind === "incorrect";
   if (!answerFeedback && prefersReducedMotion()) return;
+  if (answerFeedback) {
+    try {
+      if (speakAnswer(kind)) return;
+    } catch {
+      // Lanjut ke nada jika ucapan gagal
+    }
+  }
   try {
     const ctx = getSharedContext();
     if (!ctx) return;
@@ -88,7 +142,6 @@ export function playUiSound(kind: UiSoundKind): void {
     }
 
     if (kind === "correct") {
-      // Chord naik lebih ceria — tetap sine, tidak nyaring
       tone(ctx, 523.25, now, 0.32, 0.1);
       tone(ctx, 659.25, now + 0.07, 0.34, 0.09);
       tone(ctx, 783.99, now + 0.14, 0.36, 0.08);
@@ -96,7 +149,6 @@ export function playUiSound(kind: UiSoundKind): void {
       return;
     }
 
-    // incorrect: turun lembut, lebih tegas dari sebelumnya
     tone(ctx, 392, now, 0.22, 0.075);
     tone(ctx, 329.63, now + 0.12, 0.28, 0.065);
     tone(ctx, 261.63, now + 0.26, 0.34, 0.05);
